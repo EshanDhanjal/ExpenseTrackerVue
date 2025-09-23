@@ -1,0 +1,144 @@
+<template>
+  <div class="login-page">
+    <form class="login-card" @submit.prevent="onSubmit">
+      <h2>Sign in</h2>
+
+      <label for="username">Username</label>
+      <input
+        id="username"
+        v-model="username"
+        type="text"
+        placeholder="Enter your username"
+        autocomplete="username"
+      />
+      <div v-if="errors.username" class="error">{{ errors.username }}</div>
+
+      <label for="password">Password</label>
+      <div class="password-row">
+        <input
+          id="password"
+          v-model="password"
+          :type="showPassword ? 'text' : 'password'"
+          placeholder="Enter your password"
+          autocomplete="current-password"
+        />
+        <button type="button" class="toggle" @click="showPassword = !showPassword">
+          {{ showPassword ? 'Hide' : 'Show' }}
+        </button>
+      </div>
+      <div v-if="errors.password" class="error">{{ errors.password }}</div>
+
+      <div class="actions">
+        <button type="submit" class="primary">Log in</button>
+      </div>
+
+      <div v-if="submitError" class="submit-error">{{ submitError }}</div>
+    </form>
+  </div>
+</template>
+
+<script setup lang="ts">
+import { ref, reactive } from 'vue'
+const emit = defineEmits<{ (e: 'login', payload: { username: string; password: string }): void }>()
+
+const username = ref('')
+const password = ref('')
+const showPassword = ref(false)
+const errors = reactive<{ username?: string; password?: string }>({})
+const submitError = ref('')
+
+function validate() {
+  errors.username = undefined
+  errors.password = undefined
+  submitError.value = ''
+
+  if (!username.value || !username.value.trim()) {
+    errors.username = 'Username is required.'
+  }
+  if (!password.value) {
+    errors.password = 'Password is required.'
+  } else if (password.value.length < 4) {
+    errors.password = 'Password must be at least 4 characters.'
+  }
+
+  return !errors.username && !errors.password
+}
+
+function onSubmit() {
+  if (!validate()) return
+
+  // emit the login event to the parent; real auth would call an API here
+  try {
+    emit('login', { username: username.value.trim(), password: password.value })
+  } catch (e) {
+    submitError.value = 'Failed to submit login.'
+  }
+}
+</script>
+
+<style scoped>
+.login-page {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 60vh;
+  padding: 24px;
+}
+.login-card {
+  width: 320px;
+  background: #2410d6;
+  border-radius: 8px;
+  padding: 20px;
+  box-shadow: 0 6px 18px rgba(0,0,0,0.08);
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+.login-card h2 {
+  margin: 0 0 8px 0;
+  text-align: center;
+}
+label {
+  font-size: 0.9rem;
+}
+input {
+  padding: 8px 10px;
+  border-radius: 6px;
+  border: 1px solid #dcdcdc;
+  outline: none;
+}
+.password-row {
+  display: flex;
+  gap: 8px;
+  align-items: center;
+}
+.password-row .toggle {
+  padding: 8px 10px;
+  border-radius: 6px;
+  border: 1px solid #dcdcdc;
+  background: #f5f5f5;
+  cursor: pointer;
+}
+.actions {
+  display: flex;
+  justify-content: center;
+  margin-top: 8px;
+}
+.primary {
+  background: #3b82f6;
+  color: white;
+  padding: 8px 14px;
+  border: none;
+  border-radius: 6px;
+  cursor: pointer;
+}
+.error {
+  color: #b91c1c;
+  font-size: 0.85rem;
+}
+.submit-error {
+  margin-top: 8px;
+  color: #b91c1c;
+  text-align: center;
+}
+</style>
