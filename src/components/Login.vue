@@ -86,10 +86,11 @@ function onSubmit() {
 }
 .login-card {
   width: 320px;
-  background: #2410d6;
+  background: var(--color-card-bg);
+  color: var(--color-card-text);
   border-radius: 8px;
   padding: 20px;
-  box-shadow: 0 6px 18px rgba(0,0,0,0.08);
+  box-shadow: 0 6px 18px rgba(0,0,0,0.06);
   display: flex;
   flex-direction: column;
   gap: 8px;
@@ -101,11 +102,13 @@ function onSubmit() {
 label {
   font-size: 0.9rem;
 }
-input {
+.login-card input {
   padding: 8px 10px;
   border-radius: 6px;
-  border: 1px solid #dcdcdc;
+  border: 1px solid var(--color-border);
   outline: none;
+  color: var(--color-card-text);
+  background: var(--color-card-bg-soft);
 }
 .password-row {
   display: flex;
@@ -115,8 +118,8 @@ input {
 .password-row .toggle {
   padding: 8px 10px;
   border-radius: 6px;
-  border: 1px solid #dcdcdc;
-  background: #f5f5f5;
+  border: 1px solid var(--color-border);
+  background: var(--color-card-bg-soft);
   cursor: pointer;
 }
 .actions {
@@ -125,8 +128,8 @@ input {
   margin-top: 8px;
 }
 .primary {
-  background: #3b82f6;
-  color: white;
+  background: var(--color-accent);
+  color: var(--color-card-text);
   padding: 8px 14px;
   border: none;
   border-radius: 6px;
