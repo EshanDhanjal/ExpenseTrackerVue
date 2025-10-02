@@ -24,7 +24,7 @@
 /* semantic color variables for this project */
 :root {
   /* Site theme (light by default for editors) */
-  --color-background: #071a52; /* deep navy */
+  --color-background: #1039b3; /* deep navy */
   --color-background-soft: #0b2a6b;
   --color-background-mute: #0e376f;
 
@@ -32,7 +32,7 @@
   --color-card-bg-soft: var(--vt-c-white-soft);
   --color-card-text: #0b2545; /* dark indigo for text on white cards */
 
-  --color-border: rgba(255,255,255,0.06);
+  --color-border: rgba(175, 100, 100, 0.06);
   --color-border-hover: rgba(255,255,255,0.09);
 
   --color-heading: #cfe8ff; /* soft light blue for headings on dark bg */
@@ -45,9 +45,10 @@
 
 @media (prefers-color-scheme: dark) {
   :root {
-    --color-background: var(--vt-c-black);
-    --color-background-soft: var(--vt-c-black-soft);
-    --color-background-mute: var(--vt-c-black-mute);
+    /* Use a deep navy instead of pure black for a softer dark background */
+    --color-background: #3563ed; /* deep navy */
+    --color-background-soft: #0b2a6b;
+    --color-background-mute: #0e376f;
 
     --color-border: var(--vt-c-divider-dark-2);
     --color-border-hover: var(--vt-c-divider-dark-1);

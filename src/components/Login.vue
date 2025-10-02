@@ -78,14 +78,13 @@ function onSubmit() {
 
 <style scoped>
 .login-page {
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  min-height: 60vh;
-  padding: 24px;
+  display: block;
+  padding: 24px 0;
 }
 .login-card {
   width: 320px;
+  max-width: 100%;
+  margin: 1.5rem auto; /* center horizontally and add top spacing */
   background: var(--color-card-bg);
   color: var(--color-card-text);
   border-radius: 8px;

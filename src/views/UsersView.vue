@@ -68,8 +68,8 @@ function onDelete(id: string) {
 </script>
 
 <style scoped>
-.page { display:flex; align-items:center; justify-content:center; min-height:100vh }
-.users-wrap { width:900px; max-width:95%; background:var(--color-card-bg); color:var(--color-card-text); padding:20px; border-radius:8px; box-shadow:0 6px 18px rgba(0,0,0,0.06) }
+.page { display:block; padding: 24px 0 }
+.users-wrap { width:900px; max-width:95%; background:var(--color-card-bg); color:var(--color-card-text); padding:20px; border-radius:8px; box-shadow:0 6px 18px rgba(0,0,0,0.06); margin: 1.5rem auto }
 .users-table { width:100%; border-collapse:collapse }
 .users-table th,.users-table td { padding:8px; border-bottom:1px solid var(--color-border); text-align:left }
 .edit-form { margin-top:12px; display:flex; flex-direction:column; gap:8px }

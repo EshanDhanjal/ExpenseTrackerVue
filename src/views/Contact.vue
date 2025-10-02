@@ -1,20 +1,44 @@
 <script setup lang="ts">
-let userEmail = ''
-let message = ''
+import { ref } from 'vue'
+
+const name = ref('')
+const userEmail = ref('')
+const phoneNumber = ref('')
+const message = ref('')
 
 function submitForm() {
-  alert(`Message sent!\nEmail: ${userEmail}\nMessage: ${message}`)
-  userEmail = ''
-  message = ''
+  alert(`Message sent!\nEmail: ${userEmail.value}\nMessage: ${message.value}`)
+  userEmail.value = ''
+  message.value = ''
+  name.value = ''
+  phoneNumber.value = ''
+}
+
+async function sendEmail(){
+
 }
 </script>
 
 <template>
-    <v-card class="pa-4" max-width="600" mx="auto" mt="10">
+  <div class="contact-wrap">
+    <v-card class="align-center justify-center" max-width="600" justify="center">
+    <v-text-field
+      v-model="name"
+      label="Name"
+      type="text"
+      required>
+
+    </v-text-field>
     <v-text-field
       v-model="userEmail"
       label="Your Email"
       type="email"
+      required>
+    </v-text-field>
+    <v-text-field
+      v-model="phoneNumber"
+      label="Your Phone Number"
+      type="tel"
       required>
     </v-text-field>
     <v-textarea
@@ -23,7 +47,13 @@ function submitForm() {
       rows="5"
       required>
     </v-textarea>
-    <v-btn color="primary" @click="submitForm">Submit</v-btn>
-</v-card>
+  <v-btn color="secondary" type="button" @click="submitForm">Submit</v-btn>
+    </v-card>
+  </div>
 
 </template>
+
+<style scoped>
+.contact-wrap { max-width: 600px; padding: 12px 0 }
+.contact-card { margin: auto }
+</style>
