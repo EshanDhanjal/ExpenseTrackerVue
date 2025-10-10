@@ -60,7 +60,7 @@
             <v-card class="pa-5">
             <v-card-title >Ari Poggenpohl</v-card-title>
             <v-card-text>
-                • Testing this for working
+                • Lorem Ipsum
             </v-card-text>
             </v-card> 
         </v-col>
