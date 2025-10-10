@@ -1,22 +1,35 @@
 <script setup lang="ts">
 import { ref } from 'vue'
+import emailjs from '@emailjs/browser';
 
 const name = ref('')
 const userEmail = ref('')
 const phoneNumber = ref('')
-const message = ref('')
+const userMessage = ref('')
+const serviceID= 'service_r1uueu9'
+const publicKey='HEdHrx_AKxpMHxtFe'
+const templateID='template_kavfdum'
 
 function submitForm() {
-  alert(`Message sent!\nEmail: ${userEmail.value}\nMessage: ${message.value}`)
+  alert(`Message sent!\nEmail: ${userEmail.value}\nMessage: ${userMessage.value}`)
+  const templateParams={
+    name: userEmail.value,
+    message: userMessage.value
+  }
+  emailjs.send(serviceID, templateID, templateParams, publicKey)
+    .then((response) => {
+      console.log('SUCCESS!', response.status, response.text);
+    }, (error) => {
+      console.log('FAILED...', error);
+    });
   userEmail.value = ''
-  message.value = ''
+  userMessage.value = ''
   name.value = ''
   phoneNumber.value = ''
-}
 
-async function sendEmail(){
   
 }
+
 </script>
 
 <template>
@@ -42,7 +55,7 @@ async function sendEmail(){
       required>
     </v-text-field>
     <v-textarea
-      v-model="message"
+      v-model="userMessage"
       label="Your Message"
       rows="5"
       required>
