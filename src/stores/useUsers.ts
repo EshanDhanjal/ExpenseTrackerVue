@@ -1,6 +1,6 @@
 import { ref } from 'vue'
 
-type User = { id: string; username: string; password?: string; fullName?: string; email?: string }
+export type User = { id: string; username: string; password?: string; fullName?: string; email?: string;expenses?: { category: string; cost: number; description: string }[] }
 const STORAGE_KEY = 'vue-demo-users'
 
 const users = ref<User[]>([])

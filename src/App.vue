@@ -1,4 +1,7 @@
 <script setup lang="ts">
+import { useUsers } from './stores/useUsers'
+import { ref } from 'vue'
+
 const links = [
   { name: 'GitHub', url: 'https://github.com' },
   { name: 'Instagram', url: 'https://instagram.com' },
@@ -6,6 +9,13 @@ const links = [
   { name: 'X', url: 'https://twitter.com' },
   { name: 'MySpace', url: 'https://myspace.com' },
 ]
+
+// Define currentUser as a ref (or get it from your store if needed)
+ const currentUser = useUsers().currentUser
+
+function logOut() {
+  currentUser.value = null
+}
 </script>
 <template>
   <div>
@@ -37,10 +47,15 @@ const links = [
             >
               {{ link.name }}
             </v-btn>
-          </div>
 
+          </div>
+          <div>
+            <v-btn @click="logOut" color="red">
+              Log Out
+            </v-btn>
+            </div>
           <div class="copyright">
-            {{ new Date().getFullYear() }} — <strong>Your Site</strong>
+            {{ new Date().getFullYear() }} — <strong>Foxtrot</strong>
           </div>
         </div>
       </v-footer>
