@@ -14,8 +14,9 @@
             <td>{{ u.fullName }}</td>
             <td>{{ u.email }}</td>
             <td>
-              <button v-if="currentUser && currentUser.id === u.id" @click="startEdit(u)">Edit</button>
-              <button v-if="currentUser && currentUser.id === u.id" @click="onDelete(u.id)">Delete</button>
+              <button class="pa-3" v-if="currentUser && (currentUser.id === u.id || currentUser.username === 'admin')" @click="startEdit(u)">Edit</button>
+              <button class="pa-3" v-if="currentUser && (currentUser.id === u.id || currentUser.username === 'admin')" @click="onDelete(u.id)">Delete</button>
+              <button class="pa-3" v-if="currentUser && (currentUser.id === u.id || currentUser.username === 'admin')" @click="getReport(u.id)">Get Report</button>
             </td>
           </tr>
           <tr v-if="usersList.length === 0"><td colspan="4">No users yet.</td></tr>
@@ -49,7 +50,6 @@ const { users, currentUser, updateUser, deleteUser } = useUsers()
 const editing = ref<User | null>(null)
 
 const usersList = computed(() => users.value)
-
 function startEdit(u: User) { editing.value = { ...u } }
 function cancelEdit() { editing.value = null }
 function saveEdit() {
@@ -63,6 +63,20 @@ function onDelete(id: string) {
   if (!ok) {
     // optional: show a message or ignore
     // console.warn('Not allowed to delete this user')
+  }
+}
+
+function getReport(id: string){
+  if (!currentUser.value) return
+  alert(`Generating report for ${currentUser.value.username}`)
+  for(const u of users.value){
+    if(u.id === id){
+      console.log(`Report for user: ${u.username}, Full Name: ${u.fullName}, Email: ${u.email}`)
+      for(let i = 0; i < (u.expenses?.length ?? 0); i++){
+        const expense = u.expenses![i];
+        console.log(`Expense: ${expense.category}, Cost: ${expense.cost}, Description: ${expense.description}`)
+      }
+    }
   }
 }
 </script>

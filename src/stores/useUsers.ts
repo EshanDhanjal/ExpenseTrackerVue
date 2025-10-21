@@ -1,6 +1,6 @@
 import { ref } from 'vue'
 
-export type User = { id: string; username: string; password?: string; fullName?: string; email?: string;expenses?: { category: string; cost: number; description: string }[] }
+export type User = { id: string; username: string; password?: string; fullName?: string; email?: string;expenses?: { category: string; cost: number; description: string; date?: string }[] }
 const STORAGE_KEY = 'vue-demo-users'
 
 const users = ref<User[]>([])
@@ -49,30 +49,43 @@ function logout() {
 }
 
 function updateUser(updated: User) {
-  // only allow updating your own user in this demo
-  if (!currentUser.value || currentUser.value.id !== updated.id) return false
+  // allow updating your own user, or if you're admin allow updating anyone
+  if (!currentUser.value) return false
+  const isAdmin = currentUser.value.username === 'admin'
+  if (!isAdmin && currentUser.value.id !== updated.id) return false
   const idx = users.value.findIndex(u => u.id === updated.id)
   if (idx >= 0) {
     users.value[idx] = { ...updated }
     saveUsers()
-    currentUser.value = { ...updated }
+    // only replace currentUser when the updated user is the currently logged-in user
+    if (currentUser.value.id === updated.id) currentUser.value = { ...updated }
     return true
   }
   return false
 }
 
 function deleteUser(id: string) {
-  // only allow deleting your own user in this demo
-  if (!currentUser.value || currentUser.value.id !== id) return false
+  // allow deleting your own user, or if you're admin allow deleting anyone
+  if (!currentUser.value) return false
+  const isAdmin = currentUser.value.username === 'admin'
+  if (!isAdmin && currentUser.value.id !== id) return false
   const idx = users.value.findIndex(u => u.id === id)
   if (idx >= 0) users.value.splice(idx, 1)
   saveUsers()
+  // if current user deleted themselves, log them out
   if (currentUser.value && currentUser.value.id === id) currentUser.value = null
   return true
 }
 
 // initialize
 loadUsers()
+
+// ensure admin user exists for the demo
+if (!findByUsername('admin')) {
+  const adminUser: User = { id: 'admin', username: 'admin', password: '123456789', fullName: 'Administrator', email: '' }
+  users.value.unshift(adminUser)
+  saveUsers()
+}
 
 export function useUsers() {
   return {

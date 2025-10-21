@@ -7,7 +7,7 @@ const links = [
   { name: 'Instagram', url: 'https://instagram.com' },
   { name: 'Facebook', url: 'https://facebook.com' },
   { name: 'X', url: 'https://twitter.com' },
-  { name: 'MySpace', url: 'https://myspace.com' },
+  { name: 'Linkedin', url: 'https://www.linkedin.com/' },
 ]
 
 // Define currentUser as a ref (or get it from your store if needed)
@@ -21,9 +21,10 @@ function logOut() {
   <div>
     <header class="app-header pa-5" justify="center">
       <nav>
-        <router-link to="/">Login</router-link>
+        <router-link to="/">Home</router-link>
+        <router-link to="/login">Login</router-link>
         <router-link to="/users">Users</router-link>
-        <router-link to="/expenses">Expenses</router-link>
+        <router-link to="/expenses" v-if="currentUser">Expenses</router-link>
         <router-link to="/about">About</router-link>
         <router-link to="/contact">Contact</router-link>
         <router-link to="/credits">Credits</router-link>
@@ -50,7 +51,7 @@ function logOut() {
 
           </div>
           <div>
-            <v-btn @click="logOut" color="red">
+            <v-btn v-if="currentUser" @click="logOut" color="red">
               Log Out
             </v-btn>
             </div>

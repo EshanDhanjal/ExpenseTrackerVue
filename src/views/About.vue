@@ -3,6 +3,7 @@
 </script>
 
 <template>
+<h1 justify="center" align="center">Meet the Team!</h1>
 <v-card justify="center">
     <v-row justify="center" class="mt-5">
         <v-col cols="12" md="8" lg="6" class="pa-5">
