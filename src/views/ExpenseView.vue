@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { useUsers } from '../stores/useUsers'
-import { computed, ref } from 'vue'
+import { computed, ref, watch } from 'vue'
 
 const { users, currentUser, updateUser } = useUsers()
 
@@ -9,6 +9,52 @@ const newCost = ref<number | null>(null)
 const newDescription = ref('')
 const newDate = ref('')
 const currentFilter = ref('All')
+const filterFrom = ref('')
+const filterTo = ref('')
+
+function formatYMD(d: Date) {
+  const y = d.getFullYear()
+  const m = String(d.getMonth() + 1).padStart(2, '0')
+  const day = String(d.getDate()).padStart(2, '0')
+  return `${y}-${m}-${day}`
+}
+
+// when a preset filter is selected, populate the from/to fields automatically
+watch(currentFilter, (val) => {
+  const today = new Date()
+  switch (val) {
+    case 'Daily':
+      filterFrom.value = formatYMD(today)
+      filterTo.value = formatYMD(today)
+      break
+    case 'Weekly': {
+      const from = new Date(today)
+      from.setDate(today.getDate() - 6)
+      filterFrom.value = formatYMD(from)
+      filterTo.value = formatYMD(today)
+      break
+    }
+    case 'Monthly': {
+      const from = new Date(today.getFullYear(), today.getMonth(), 1)
+      const to = new Date(today.getFullYear(), today.getMonth() + 1, 0)
+      filterFrom.value = formatYMD(from)
+      filterTo.value = formatYMD(to)
+      break
+    }
+    case 'Yearly': {
+      const from = new Date(today.getFullYear(), 0, 1)
+      const to = new Date(today.getFullYear(), 11, 31)
+      filterFrom.value = formatYMD(from)
+      filterTo.value = formatYMD(to)
+      break
+    }
+    case 'All':
+    default:
+      filterFrom.value = ''
+      filterTo.value = ''
+      break
+  }
+})
 const categories = [
   { title: 'Income' },
   { title: 'Food' },
@@ -72,6 +118,19 @@ const filteredExpenses = computed(() => {
     const db = parseYMD(b.date)?.getTime() ?? 0
     return db - da
   })
+
+  // apply explicit from/to range if provided
+  const fromDt = parseYMD(filterFrom.value)
+  const toDt = parseYMD(filterTo.value)
+  if (fromDt || toDt) {
+    return matched.filter((e) => {
+      const dt = parseYMD(e.date)
+      if (!dt) return false
+      if (fromDt && dt.getTime() < fromDt.getTime()) return false
+      if (toDt && dt.getTime() > toDt.getTime()) return false
+      return true
+    })
+  }
 
   return matched
 })
@@ -141,6 +200,17 @@ function deleteExpense(index: number) {
     </div>
 
     <v-row style="align-items:center; gap:8px; margin-bottom:8px;">
+      <v-select
+        v-model="currentFilter"
+        :items="filters"
+        item-title="title"
+        item-value="title"
+        label="Filter"
+        dense
+        style="min-width:160px; max-width:200px"
+      ></v-select>
+      <v-text-field v-model="filterFrom" type="date" label="From" dense style="min-width:160px" />
+      <v-text-field v-model="filterTo" type="date" label="To" dense style="min-width:160px" />
     </v-row>
 
     <table class="expenses-table" style="width:100%;border-collapse:collapse;">
@@ -178,20 +248,11 @@ function deleteExpense(index: number) {
         </tr>
       </tbody>
     </table>
-    <v-select
-        v-model="currentFilter"
-        :items="filters"
-        item-title="title"
-        item-value="title"
-        label="Filter"
-        dense
-        style="min-width:160px; max-width:200px"
-      ></v-select>
   </v-card>
 </template>
 
 <style scoped>
-.income-amount { color: #1b5e20; /* green */ font-weight:600 }
+.income-amount { color: #29a431; /* green */ font-weight:600 }
 .expense-amount { color: #b71c1c; /* red */ font-weight:600 }
 .total-zero { color: #000; font-weight:700 }
 </style>
