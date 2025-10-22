@@ -163,7 +163,11 @@ function deleteExpense(index: number) {
           </td>
           <td style="padding:.5rem;border-bottom:1px solid #f0f0f0">{{ item.description }}</td>
           <td style="padding:.5rem;border-bottom:1px solid #f0f0f0">{{ item.date }}</td>
-          <td style="padding:.5rem;border-bottom:1px solid #f0f0f0"><v-btn @click="deleteExpense(idx)">Delete</v-btn></td>
+          <td style="padding:.5rem;border-bottom:1px solid #f0f0f0">
+            <v-btn color="red" @click="deleteExpense(idx)" aria-label="Delete expense" title="Delete expense">
+              <v-icon>mdi-trash-can</v-icon>
+            </v-btn>
+          </td>
         </tr>
 
         <tr>

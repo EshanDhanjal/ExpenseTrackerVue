@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import router from './router'
 import { useUsers } from './stores/useUsers'
 import { ref } from 'vue'
 
@@ -15,6 +16,7 @@ const links = [
 
 function logOut() {
   currentUser.value = null
+  router.push({ name: 'home' })
 }
 </script>
 <template>
