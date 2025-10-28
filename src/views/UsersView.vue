@@ -1,3 +1,60 @@
+<script setup lang="ts">
+import { ref, computed } from 'vue'
+import { useUsers } from '../stores/useUsers'
+
+type User = { id: string; username: string; fullName?: string; email?: string; expenses?: any[] }
+
+const { users, currentUser, updateUser, deleteUser } = useUsers()
+const editing = ref<User | null>(null)
+const reportDialog = ref(false)
+const reportUser = ref<User | null>(null)
+
+const usersList = computed(() => users.value)
+
+const moneyFmt = new Intl.NumberFormat('en-US', { style: 'currency', currency: 'USD' })
+
+const reportExpenses = computed(() => reportUser.value?.expenses ?? [])
+const reportTotalCost = computed(() =>
+  reportExpenses.value.reduce((sum, e) => {
+    const c = Number(e.cost) || 0
+    if (e.category === 'Income') return sum + c
+    return sum - c
+  }, 0)
+)
+
+function startEdit(u: User) { editing.value = { ...u } }
+function cancelEdit() { editing.value = null }
+function saveEdit() {
+  if (!editing.value) return
+  updateUser(editing.value)
+  editing.value = null
+}
+
+function onDelete(id: string) {
+  const ok = deleteUser(id)
+  if (!ok) {
+    // optional: show a message or ignore
+    // console.warn('Not allowed to delete this user')
+  }
+}
+
+function getReport(id: string){
+  if (!currentUser.value) return
+  const u = users.value.find(user => user.id === id)
+  if (!u) return
+  reportUser.value = u
+  reportDialog.value = true
+}
+
+function closeReport() {
+  reportDialog.value = false
+  reportUser.value = null
+}
+</script>
+
+
+
+
 <template>
   <div class="page">
     <section class="users-wrap">
@@ -26,7 +83,7 @@
       <div v-if="editing" class="edit-form">
         <h3>Edit</h3>
         <label>Username</label>
-        <input v-model="editing.username" />
+        <input v-model="editing.username"/>
         <label>Full name</label>
         <input v-model="editing.fullName" />
         <label>Email</label>
@@ -36,50 +93,65 @@
           <button @click="cancelEdit">Cancel</button>
         </div>
       </div>
+
+      <!-- Report Dialog -->
+      <v-dialog v-model="reportDialog" max-width="700">
+        <v-card>
+          <v-card-title>User Report</v-card-title>
+          <v-card-text v-if="reportUser">
+            <div style="margin-bottom:1rem">
+              <p><strong>Username:</strong> {{ reportUser.username }}</p>
+              <p><strong>Full Name:</strong> {{ reportUser.fullName || 'N/A' }}</p>
+              <p><strong>Email:</strong> {{ reportUser.email || 'N/A' }}</p>
+              <p><strong>User ID:</strong> {{ reportUser.id }}</p>
+            </div>
+            
+            <h3 style="margin-top:1rem;margin-bottom:0.5rem">Expenses</h3>
+            <div v-if="reportExpenses.length === 0" style="color:#666">No expenses recorded.</div>
+            <table v-else style="width:100%;border-collapse:collapse;margin-top:0.5rem">
+              <thead>
+                <tr>
+                  <th style="text-align:left;padding:.5rem;border-bottom:1px solid #ddd">Category</th>
+                  <th style="text-align:left;padding:.5rem;border-bottom:1px solid #ddd">Amount</th>
+                  <th style="text-align:left;padding:.5rem;border-bottom:1px solid #ddd">Description</th>
+                  <th style="text-align:left;padding:.5rem;border-bottom:1px solid #ddd">Date</th>
+                </tr>
+              </thead>
+              <tbody>
+                <tr v-for="(exp, idx) in reportExpenses" :key="idx">
+                  <td style="padding:.5rem;border-bottom:1px solid #f0f0f0">{{ exp.category }}</td>
+                  <td style="padding:.5rem;border-bottom:1px solid #f0f0f0">
+                    <span :class="exp.category === 'Income' ? 'income-amount' : 'expense-amount'">
+                      {{ exp.category === 'Income' ? '▲ +' : '▼ -' }}{{ moneyFmt.format(Number(exp.cost) || 0) }}
+                    </span>
+                  </td>
+                  <td style="padding:.5rem;border-bottom:1px solid #f0f0f0">{{ exp.description || 'N/A' }}</td>
+                  <td style="padding:.5rem;border-bottom:1px solid #f0f0f0">{{ exp.date || 'N/A' }}</td>
+                </tr>
+                <tr>
+                  <td style="padding:.5rem"><strong>Total</strong></td>
+                  <td style="padding:.5rem">
+                    <strong>
+                      <span :class="reportTotalCost > 0 ? 'income-amount' : (reportTotalCost < 0 ? 'expense-amount' : 'total-zero')">
+                        {{ (reportTotalCost >= 0 ? '' : '-') + moneyFmt.format(Math.abs(reportTotalCost)) }}
+                      </span>
+                    </strong>
+                  </td>
+                  <td></td>
+                  <td></td>
+                </tr>
+              </tbody>
+            </table>
+          </v-card-text>
+          <v-card-actions>
+            <v-spacer />
+            <v-btn text @click="closeReport">Close</v-btn>
+          </v-card-actions>
+        </v-card>
+      </v-dialog>
     </section>
   </div>
 </template>
-
-<script setup lang="ts">
-import { ref, computed } from 'vue'
-import { useUsers } from '../stores/useUsers'
-
-type User = { id: string; username: string; fullName?: string; email?: string }
-
-const { users, currentUser, updateUser, deleteUser } = useUsers()
-const editing = ref<User | null>(null)
-
-const usersList = computed(() => users.value)
-function startEdit(u: User) { editing.value = { ...u } }
-function cancelEdit() { editing.value = null }
-function saveEdit() {
-  if (!editing.value) return
-  updateUser(editing.value)
-  editing.value = null
-}
-
-function onDelete(id: string) {
-  const ok = deleteUser(id)
-  if (!ok) {
-    // optional: show a message or ignore
-    // console.warn('Not allowed to delete this user')
-  }
-}
-
-function getReport(id: string){
-  if (!currentUser.value) return
-  alert(`Generating report for ${currentUser.value.username}`)
-  for(const u of users.value){
-    if(u.id === id){
-      console.log(`Report for user: ${u.username}, Full Name: ${u.fullName}, Email: ${u.email}`)
-      for(let i = 0; i < (u.expenses?.length ?? 0); i++){
-        const expense = u.expenses![i];
-        console.log(`Expense: ${expense.category}, Cost: ${expense.cost}, Description: ${expense.description}`)
-      }
-    }
-  }
-}
-</script>
 
 <style scoped>
 .page { display:block; padding: 24px 0 }
@@ -87,5 +159,19 @@ function getReport(id: string){
 .users-table { width:100%; border-collapse:collapse }
 .users-table th,.users-table td { padding:8px; border-bottom:1px solid var(--color-border); text-align:left }
 .edit-form { margin-top:12px; display:flex; flex-direction:column; gap:8px }
+.edit-form input {
+  padding: 8px 12px;
+  border: 1px solid #ccc;
+  border-radius: 4px;
+  font-size: 14px;
+}
+.edit-form input:focus {
+  outline: none;
+  border-color: #3b82f6;
+  box-shadow: 0 0 0 3px rgba(59, 130, 246, 0.1);
+}
 .actions { display:flex; gap:8px }
+.income-amount { color: #29a431; font-weight:600 }
+.expense-amount { color: #b71c1c; font-weight:600 }
+.total-zero { color: #000; font-weight:700 }
 </style>

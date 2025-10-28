@@ -196,44 +196,11 @@ function addExpense() {
     addError.value = 'Please choose a category.'
     return
   }
-  if (isNaN(cost) || cost === 0) {
+  if (isNaN(cost) || cost <= 0) {
     addError.value = 'Please enter a valid non-zero amount.'
     return
   }
 
-  if (!Array.isArray(currentUser.value.expenses)) {
-    currentUser.value.expenses = []
-  }
-  const expenseId = Date.now().toString() + Math.random().toString(36).slice(2,8)
-  currentUser.value.expenses.push({ id: expenseId, category, cost, description, date })
-
-  // Persist via store if available
-  if (typeof updateUser === 'function') {
-    const ok = updateUser(currentUser.value)
-    if (!ok) {
-      addError.value = 'Failed to persist expense to store (permission or save error). Attempting fallback save.'
-      console.warn('[ExpenseView] updateUser returned false for', currentUser.value && currentUser.value.id)
-      // fallback: try to write directly into the users array and localStorage (best-effort)
-      try {
-        const idx = users.value.findIndex((u: any) => u.id === currentUser.value!.id)
-        if (idx >= 0) {
-          users.value[idx] = { ...currentUser.value }
-          localStorage.setItem('vue-demo-users', JSON.stringify(users.value))
-          addError.value = null
-        } else {
-          addError.value = 'Unable to find user to persist to localStorage.'
-        }
-      } catch (e) {
-        console.error('[ExpenseView] fallback save failed', e)
-        addError.value = 'Fallback save failed; see console for details.'
-      }
-    }
-  }
-
-  newCategory.value = ''
-  newCost.value = null
-  newDescription.value = ''
-  newDate.value = ''
 }
 
 function deleteExpense(indexOrId: number | string) {
