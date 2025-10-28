@@ -162,7 +162,7 @@ function openEdit(idx: number) {
 }
 
 function saveEdit() {
-  if (editingIndex.value === null || !editingItem.value || !currentUser.value) return
+  if (editingIndex.value === null || !editingItem.value || !currentUser.value||editingItem.value.cost<=0) return
   const idx = editingIndex.value
   if (!Array.isArray(currentUser.value.expenses)) currentUser.value.expenses = []
   // preserve id
@@ -197,10 +197,44 @@ function addExpense() {
     return
   }
   if (isNaN(cost) || cost <= 0) {
-    addError.value = 'Please enter a valid non-zero amount.'
+    addError.value = 'Please enter a valid positive amount.'
     return
   }
 
+  // Initialize expenses array if needed
+  if (!Array.isArray(currentUser.value.expenses)) {
+    currentUser.value.expenses = []
+  }
+
+  // Create expense with unique id
+  const id = Date.now().toString() + Math.random().toString(36).slice(2, 9)
+  currentUser.value.expenses.push({ id, category, cost, description, date })
+
+  // Persist via store
+  const updated = updateUser(currentUser.value)
+  if (!updated) {
+    // Fallback: save directly to localStorage
+    try {
+      const allUsers = users.value
+      const idx = allUsers.findIndex((u) => u.id === currentUser.value!.id)
+      if (idx >= 0) {
+        allUsers[idx] = currentUser.value
+        localStorage.setItem('vue-demo-users', JSON.stringify(allUsers))
+        console.log('[ExpenseView] fallback save succeeded')
+      } else {
+        addError.value = 'Failed to save expense (user not found in store).'
+      }
+    } catch (err) {
+      addError.value = 'Failed to save expense to localStorage.'
+      console.error(err)
+    }
+  }
+
+  // Clear form
+  newCategory.value = ''
+  newCost.value = null
+  newDescription.value = ''
+  newDate.value = ''
 }
 
 function deleteExpense(indexOrId: number | string) {
