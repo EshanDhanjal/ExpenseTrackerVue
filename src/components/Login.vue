@@ -57,8 +57,8 @@ function validate() {
   }
   if (!password.value) {
     errors.password = 'Password is required.'
-  } else if (password.value.length < 4) {
-    errors.password = 'Password must be at least 4 characters.'
+  } else if (password.value.length < 4||password.value.length>20) {
+    errors.password = 'Password must be between 4 and 20 characters.'
   }
 
   return !errors.username && !errors.password

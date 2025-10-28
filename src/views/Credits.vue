@@ -1,7 +1,10 @@
-
-
 <script setup lang="ts">
 import Zach from '@/assets/Zach.jpg'
+import Laiona from '@/assets/Laiona.jpg'
+import Eshan from '@/assets/Eshan.jpg'
+import Dominic from '@/assets/Dominic.jpg'
+import Ivan from '@/assets/Ivan.jpg'
+import Ekaterina from '@/assets/Ekaterina.jpg'
 </script>
 
 <template>
@@ -13,7 +16,7 @@ import Zach from '@/assets/Zach.jpg'
 
             <v-card class="pa-5">
                 <v-card-title>Ivan Benedychuk(Project Manager)</v-card-title>
-                <v-img src="https://tse3.mm.bing.net/th/id/OIP.5U3_jcI9QocUMzana8wN1gHaFj?cb=12&rs=1&pid=ImgDetMain&o=7&rm=3"></v-img>
+                <v-img :src="Ivan"></v-img>
                 <v-card-text>
                     • Lorem Ipsum
                 </v-card-text>
@@ -37,7 +40,7 @@ import Zach from '@/assets/Zach.jpg'
 
             <v-card class="pa-5">
                 <v-card-title>Eshanyadeep Dhanjal(Programmer)</v-card-title>
-                <v-img src="https://tse3.mm.bing.net/th/id/OIP.5U3_jcI9QocUMzana8wN1gHaFj?cb=12&rs=1&pid=ImgDetMain&o=7&rm=3"></v-img>
+                <v-img :src="Eshan"></v-img>
                 <v-card-text>
                     Helped program the website.
                 </v-card-text>
@@ -45,7 +48,7 @@ import Zach from '@/assets/Zach.jpg'
 
             <v-card class="pa-5">
                 <v-card-title>Laiona Duncan(Analyst)</v-card-title>
-                <v-img src="https://tse3.mm.bing.net/th/id/OIP.5U3_jcI9QocUMzana8wN1gHaFj?cb=12&rs=1&pid=ImgDetMain&o=7&rm=3"></v-img>
+                <v-img :src="Laiona"></v-img>
                 <v-card-text>
                     • Lorem Ipsum
                 </v-card-text>
@@ -61,7 +64,7 @@ import Zach from '@/assets/Zach.jpg'
 
             <v-card class="pa-5">
                 <v-card-title>Ekaterina Krestinskaia(Designer)</v-card-title>
-                <v-img src="https://tse3.mm.bing.net/th/id/OIP.5U3_jcI9QocUMzana8wN1gHaFj?cb=12&rs=1&pid=ImgDetMain&o=7&rm=3"></v-img>
+                <v-img :src="Ekaterina"></v-img>
                 <v-card-text>
                     • Lorem Ipsum
                 </v-card-text>
@@ -69,7 +72,7 @@ import Zach from '@/assets/Zach.jpg'
 
             <v-card class="pa-5">
                 <v-card-title>Dominic Lima(Quality Control)</v-card-title>
-                <v-img src="https://tse3.mm.bing.net/th/id/OIP.5U3_jcI9QocUMzana8wN1gHaFj?cb=12&rs=1&pid=ImgDetMain&o=7&rm=3"></v-img>
+                <v-img :src="Dominic"></v-img>
                 <v-card-text>
                     • Lorem Ipsum
                 </v-card-text>
