@@ -40,7 +40,7 @@
 <script setup lang="ts">
 import { ref, reactive } from 'vue'
 const emit = defineEmits<{ (e: 'login', payload: { username: string; password: string }): void }>()
-
+import {useUsers} from '../stores/useUsers'
 const username = ref('')
 const password = ref('')
 const showPassword = ref(false)
@@ -55,11 +55,15 @@ function validate() {
   if (!username.value || !username.value.trim()) {
     errors.username = 'Username is required.'
   }
+  else if(useUsers().findByUsername(username.value.trim())&&useUsers().findByUsername(username.value.trim())?.password!==password.value){
+    errors.username = 'Username already in use.'
+  }
   if (!password.value) {
     errors.password = 'Password is required.'
   } else if (password.value.length < 4||password.value.length>20) {
     errors.password = 'Password must be between 4 and 20 characters.'
   }
+  
 
   return !errors.username && !errors.password
 }

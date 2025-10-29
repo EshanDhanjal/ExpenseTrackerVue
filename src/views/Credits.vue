@@ -5,6 +5,7 @@ import Eshan from '@/assets/Eshan.jpg'
 import Dominic from '@/assets/Dominic.jpg'
 import Ivan from '@/assets/Ivan.jpg'
 import Ekaterina from '@/assets/Ekaterina.jpg'
+import Arthur from '@/assets/Arthur.jpg'
 </script>
 
 <template>
@@ -56,7 +57,7 @@ import Ekaterina from '@/assets/Ekaterina.jpg'
 
             <v-card class="pa-5">
                 <v-card-title>Arthur Jara Garcia(Designer)</v-card-title>
-                <v-img src="https://tse3.mm.bing.net/th/id/OIP.5U3_jcI9QocUMzana8wN1gHaFj?cb=12&rs=1&pid=ImgDetMain&o=7&rm=3"></v-img>
+                <v-img :src="Arthur"></v-img>
                 <v-card-text>
                     • Lorem Ipsum
                 </v-card-text>

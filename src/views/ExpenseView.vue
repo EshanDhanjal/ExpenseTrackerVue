@@ -162,12 +162,22 @@ function openEdit(idx: number) {
 }
 
 function saveEdit() {
-  if (editingIndex.value === null || !editingItem.value || !currentUser.value||editingItem.value.cost<=0) return
+  if (editingIndex.value === null || !editingItem.value || !currentUser.value) return
+  if(editingItem.value.cost<=0){
+    alert('Cost must be a valid positive number.')
+    return
+  }
   const idx = editingIndex.value
   if (!Array.isArray(currentUser.value.expenses)) currentUser.value.expenses = []
   // preserve id
   const existing = currentUser.value.expenses[idx] as any
   currentUser.value.expenses[idx] = { id: existing?.id || Date.now().toString(), ...editingItem.value }
+  // Re-sort after edit in case the date changed
+  currentUser.value.expenses.sort((a: any, b: any) => {
+    const ta = parseYMD(a?.date)?.getTime() ?? 0
+    const tb = parseYMD(b?.date)?.getTime() ?? 0
+    return tb - ta
+  })
   if (typeof updateUser === 'function') updateUser(currentUser.value)
   editDialog.value = false
   editingIndex.value = null
@@ -209,6 +219,12 @@ function addExpense() {
   // Create expense with unique id
   const id = Date.now().toString() + Math.random().toString(36).slice(2, 9)
   currentUser.value.expenses.push({ id, category, cost, description, date })
+  // Keep expenses sorted by date (newest first) after adding
+  currentUser.value.expenses.sort((a: any, b: any) => {
+    const ta = parseYMD(a?.date)?.getTime() ?? 0
+    const tb = parseYMD(b?.date)?.getTime() ?? 0
+    return tb - ta
+  })
 
   // Persist via store
   const updated = updateUser(currentUser.value)

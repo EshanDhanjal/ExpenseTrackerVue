@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import router from './router'
 import { useUsers } from './stores/useUsers'
-import { ref } from 'vue'
+import { computed, ref } from 'vue'
 
 const links = [
   { name: 'GitHub', url: 'https://github.com' },
@@ -14,6 +14,10 @@ const links = [
 // Define currentUser as a ref (or get it from your store if needed)
  const currentUser = useUsers().currentUser
 
+ const usersLinkLabel = computed(() =>
+currentUser.value?.username === 'admin' ? 'Users' : (currentUser.value ? 'My Info' : 'Users')
+)
+
 function logOut() {
   currentUser.value = null
   router.push({ name: 'home' })
@@ -25,8 +29,8 @@ function logOut() {
       <nav>
         <router-link to="/">Home</router-link>
         <router-link to="/login">Login</router-link>
-        <router-link to="/users">Users</router-link>
-        <router-link to="/expenses" v-if="currentUser">Expenses</router-link>
+        <router-link to="/users" v-if="currentUser">{{usersLinkLabel}}</router-link>
+        <router-link to="/expenses" v-if="currentUser">My Expenses</router-link>
         <router-link to="/about">About</router-link>
         <router-link to="/contact">Contact</router-link>
         <router-link to="/credits">Credits</router-link>

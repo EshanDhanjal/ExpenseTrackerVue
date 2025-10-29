@@ -10,20 +10,24 @@
             <v-card class="pa-5">
                 <v-card-title>Ivan Benedychuk</v-card-title>
                     <v-card-text>
-                        • Lorem Ipsum 
+                        • Current Computer Science Major at California State University: Sacramento <br><br>
+                        • Design and Digital Media Certificate and Game Design Certificate from Sacramento City College<br><br>
+                        • Student Worker at Sacramento City College IT for 1.5 years
                     </v-card-text>
             </v-card>
 
             <v-card class="pa-5">
             <v-card-title> Eshanyadeep Dhanjal</v-card-title>
             <v-card-text>
-                • Lorem Ipsum 
+                • Computer Science Major at CSU Sacramento. <br><br>
+                • Python certification from HackerRank. <br><br>
+                • Worked for 2.5 years as a student helper for the DSPS department.
             </v-card-text>
             </v-card>
             <v-card class="pa-5">
             <v-card-title>Laiona Duncan</v-card-title>
             <v-card-text>
-                • Lorem Ipsum 
+                • Computer Engineering major at Sacramento State. <br><br>
             </v-card-text>
             </v-card>
 
@@ -47,7 +51,12 @@
             <v-card class="pa-5">
             <v-card-title>Dominic Lima</v-card-title>
             <v-card-text>
-                • Lorem Ipsum 
+                • Current Computer Science Major at California State University: Sacramento. <br><br>
+                • Cyber Security Analytics Bootcamp Certificate from San Jose State University. <br><br>
+                • Google IT Support Professional Certificate. <br><br>
+                • AWS Academy Cloud Foundations Certificate.
+                
+
             </v-card-text>
             </v-card>
 

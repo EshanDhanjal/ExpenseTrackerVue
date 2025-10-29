@@ -95,5 +95,6 @@ export function useUsers() {
     logout,
     updateUser,
     deleteUser,
+    findByUsername
   }
 }
