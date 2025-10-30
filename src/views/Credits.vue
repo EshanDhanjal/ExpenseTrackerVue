@@ -6,6 +6,7 @@ import Dominic from '@/assets/Dominic.jpg'
 import Ivan from '@/assets/Ivan.jpg'
 import Ekaterina from '@/assets/Ekaterina.jpg'
 import Arthur from '@/assets/Arthur.jpg'
+import Ari from '@/assets/Ari.jpg'
 </script>
 
 <template>
@@ -33,7 +34,7 @@ import Arthur from '@/assets/Arthur.jpg'
 
             <v-card class="pa-5">
                 <v-card-title>Ari Poggenpohl (Programmer)</v-card-title>
-                <v-img src="https://cdn.zmescience.com/wp-content/uploads/2022/07/Pocket_gopher_-_Pacific_Grove_Museum_of_Natural_History_-_DSC06653.jpg"></v-img>
+                <v-img :src="Ari"></v-img>
                 <v-card-text>
                     Helped program the website.
                 </v-card-text>
