@@ -1,55 +1,97 @@
-<template>
-  <div class="page">
-    <section class="users-wrap">
-      <h2>Users</h2>
-
-  <div class="logged-in">Logged in as: <strong>{{ currentUser?.username }}</strong></div>
-  <table class="users-table">
-        <thead>
-          <tr><th>Username</th><th>Full name</th><th>Email</th><th>Actions</th></tr>
-        </thead>
-        <tbody>
-          <tr v-for="u in usersList" :key="u.id">
-            <td>{{ u.username }}</td>
-            <td>{{ u.fullName }}</td>
-            <td>{{ u.email }}</td>
-            <td>
-              <button class="pa-3" v-if="currentUser && (currentUser.id === u.id || currentUser.username === 'admin')" @click="startEdit(u)">Edit</button>
-              <button class="pa-3" v-if="currentUser && (currentUser.id === u.id || currentUser.username === 'admin')" @click="onDelete(u.id)">Delete</button>
-              <button class="pa-3" v-if="currentUser && (currentUser.id === u.id || currentUser.username === 'admin')" @click="getReport(u.id)">Get Report</button>
-            </td>
-          </tr>
-          <tr v-if="usersList.length === 0"><td colspan="4">No users yet.</td></tr>
-        </tbody>
-      </table>
-
-      <div v-if="editing" class="edit-form">
-        <h3>Edit</h3>
-        <label>Username</label>
-        <input v-model="editing.username" />
-        <label>Full name</label>
-        <input v-model="editing.fullName" />
-        <label>Email</label>
-        <input v-model="editing.email" />
-        <div class="actions">
-          <button @click="saveEdit">Save</button>
-          <button @click="cancelEdit">Cancel</button>
-        </div>
-      </div>
-    </section>
-  </div>
-</template>
-
 <script setup lang="ts">
 import { ref, computed } from 'vue'
 import { useUsers } from '../stores/useUsers'
 
-type User = { id: string; username: string; fullName?: string; email?: string }
+type User = { id: string; username: string; fullName?: string; email?: string; expenses?: any[] }
 
 const { users, currentUser, updateUser, deleteUser } = useUsers()
 const editing = ref<User | null>(null)
+const reportDialog = ref(false)
+const reportUser = ref<User | null>(null)
+// Full report across all users
+const allReportDialog = ref(false)
+const selectedReportUserId = ref<string>('all')
 
 const usersList = computed(() => users.value)
+
+const moneyFmt = new Intl.NumberFormat('en-US', { style: 'currency', currency: 'USD' })
+
+function dateMs(date?: string) {
+  if (!date) return 0
+  const parts = String(date).split('-')
+  if (parts.length === 3) {
+    const y = Number(parts[0])
+    const m = Number(parts[1]) - 1
+    const d = Number(parts[2])
+    return new Date(y, m, d).getTime()
+  }
+  // fallback
+  const t = Date.parse(date)
+  return isNaN(t) ? 0 : t
+}
+
+const sortedExpenses = (exps: any[] = []) => [...exps].sort((a, b) => dateMs(b?.date) - dateMs(a?.date))
+
+const reportExpenses = computed(() => sortedExpenses(reportUser.value?.expenses ?? []))
+const reportTotalCost = computed(() =>
+  reportExpenses.value.reduce((sum, e) => {
+    const c = Number(e.cost) || 0
+    if (e.category === 'Income') return sum + c
+    return sum - c
+  }, 0)
+)
+
+function totalFor(expenses: any[] = []) {
+  return expenses.reduce((sum, e) => {
+    const c = Number(e?.cost) || 0
+    return e?.category === 'Income' ? sum + c : sum - c
+  }, 0)
+}
+
+// Flatten all users' expenses with owner info, newest-first
+const allReportRows = computed(() => {
+  const rows: Array<{ userId: string; username: string; category: string; cost: number; description?: string; date?: string }> = []
+  for (const u of users.value) {
+    const exps = (u.expenses ?? []) as any[]
+    for (const e of exps) {
+      rows.push({
+        userId: u.id,
+        username: u.username,
+        category: e.category,
+        cost: Number(e.cost) || 0,
+        description: e.description,
+        date: e.date,
+      })
+    }
+  }
+  rows.sort((a, b) => {
+    const da = a.date ? new Date(a.date).getTime() : 0
+    const db = b.date ? new Date(b.date).getTime() : 0
+    return db - da
+  })
+  return rows
+})
+
+const allReportTotal = computed(() =>
+  allReportRows.value.reduce((sum, e) => {
+    const c = Number(e.cost) || 0
+    if (e.category === 'Income') return sum + c
+    return sum - c
+  }, 0)
+)
+
+// Dropdown items and filtered list for full report
+const userSelectItems = computed(() => [
+  { title: 'All Users', value: 'all' },
+  ...usersList.value.map(u => ({ title: u.username + (u.fullName ? ` (${u.fullName})` : ''), value: u.id }))
+])
+
+const usersToShow = computed(() =>
+  selectedReportUserId.value === 'all'
+    ? usersList.value
+    : usersList.value.filter(u => u.id === selectedReportUserId.value)
+)
+
 function startEdit(u: User) { editing.value = { ...u } }
 function cancelEdit() { editing.value = null }
 function saveEdit() {
@@ -68,18 +110,200 @@ function onDelete(id: string) {
 
 function getReport(id: string){
   if (!currentUser.value) return
-  alert(`Generating report for ${currentUser.value.username}`)
-  for(const u of users.value){
-    if(u.id === id){
-      console.log(`Report for user: ${u.username}, Full Name: ${u.fullName}, Email: ${u.email}`)
-      for(let i = 0; i < (u.expenses?.length ?? 0); i++){
-        const expense = u.expenses![i];
-        console.log(`Expense: ${expense.category}, Cost: ${expense.cost}, Description: ${expense.description}`)
-      }
-    }
-  }
+  const u = users.value.find(user => user.id === id)
+  if (!u) return
+  reportUser.value = u
+  reportDialog.value = true
+}
+
+function closeReport() {
+  reportDialog.value = false
+  reportUser.value = null
+}
+
+function openAllReport() {
+  allReportDialog.value = true
+}
+
+function closeAllReport() {
+  allReportDialog.value = false
 }
 </script>
+
+
+
+
+<template>
+  <div class="page">
+    <section class="users-wrap">
+      <h2>Users</h2>
+
+  <div class="logged-in">Logged in as: <strong>{{ currentUser?.username }}</strong></div>
+  <v-btn v-if="currentUser?.username==='admin'" @click="openAllReport"> 
+    Generate Full Report
+  </v-btn>
+  <table class="users-table">
+        <thead>
+          <tr><th>Username</th><th>Full name</th><th>Email</th><th>Actions</th></tr>
+        </thead>
+        <tbody>
+          <template v-for="u in usersList" :key="u.id">
+            <tr v-if="currentUser && (currentUser.username==='admin' || currentUser.id===u.id)">
+              <td>{{ u.username }}</td>
+              <td>{{ u.fullName }}</td>
+              <td>{{ u.email }}</td>
+              <td>
+                <button class="pa-3" v-if="currentUser && (currentUser.id === u.id || currentUser.username === 'admin')" @click="startEdit(u)">Edit</button>
+                <button class="pa-3" v-if="u.username !== 'admin' && currentUser && (currentUser.id === u.id || currentUser.username === 'admin')" @click="onDelete(u.id)">Delete</button>
+                <button class="pa-3" v-if="currentUser && (currentUser.id === u.id || currentUser.username === 'admin')" @click="getReport(u.id)">Get Report</button>
+              </td>
+            </tr>
+          </template>
+          <tr v-if="usersList.length === 0"><td colspan="4">No users yet.</td></tr>
+        </tbody>
+      </table>
+
+      <div v-if="editing" class="edit-form">
+        <h3>Edit</h3>
+        <label>Username</label>
+        <input v-model="editing.username"/>
+        <label>Full name</label>
+        <input v-model="editing.fullName" />
+        <label>Email</label>
+        <input v-model="editing.email" />
+        <div class="actions">
+          <button @click="saveEdit">Save</button>
+          <button @click="cancelEdit">Cancel</button>
+        </div>
+      </div>
+
+      <!-- Report Dialog -->
+      <v-dialog v-model="reportDialog" max-width="700">
+        <v-card>
+          <v-card-title>User Report</v-card-title>
+          <v-card-text v-if="reportUser">
+            <div style="margin-bottom:1rem">
+              <p><strong>Username:</strong> {{ reportUser.username }}</p>
+              <p><strong>Full Name:</strong> {{ reportUser.fullName || 'N/A' }}</p>
+              <p><strong>Email:</strong> {{ reportUser.email || 'N/A' }}</p>
+              <p><strong>User ID:</strong> {{ reportUser.id }}</p>
+            </div>
+            
+            <h3 style="margin-top:1rem;margin-bottom:0.5rem">Expenses</h3>
+            <div v-if="reportExpenses.length === 0" style="color:#666">No expenses recorded.</div>
+            <table v-else style="width:100%;border-collapse:collapse;margin-top:0.5rem">
+              <thead>
+                <tr>
+                  <th style="text-align:left;padding:.5rem;border-bottom:1px solid #ddd">Category</th>
+                  <th style="text-align:left;padding:.5rem;border-bottom:1px solid #ddd">Amount</th>
+                  <th style="text-align:left;padding:.5rem;border-bottom:1px solid #ddd">Description</th>
+                  <th style="text-align:left;padding:.5rem;border-bottom:1px solid #ddd">Date</th>
+                </tr>
+              </thead>
+              <tbody>
+                <tr v-for="(exp, idx) in reportExpenses" :key="idx">
+                  <td style="padding:.5rem;border-bottom:1px solid #f0f0f0">{{ exp.category }}</td>
+                  <td style="padding:.5rem;border-bottom:1px solid #f0f0f0">
+                    <span :class="exp.category === 'Income' ? 'income-amount' : 'expense-amount'">
+                      {{ exp.category === 'Income' ? '▲ +' : '▼ -' }}{{ moneyFmt.format(Number(exp.cost) || 0) }}
+                    </span>
+                  </td>
+                  <td style="padding:.5rem;border-bottom:1px solid #f0f0f0">{{ exp.description || 'N/A' }}</td>
+                  <td style="padding:.5rem;border-bottom:1px solid #f0f0f0">{{ exp.date || 'N/A' }}</td>
+                </tr>
+                <tr>
+                  <td style="padding:.5rem"><strong>Total</strong></td>
+                  <td style="padding:.5rem">
+                    <strong>
+                      <span :class="reportTotalCost > 0 ? 'income-amount' : (reportTotalCost < 0 ? 'expense-amount' : 'total-zero')">
+                        {{ (reportTotalCost >= 0 ? '' : '-') + moneyFmt.format(Math.abs(reportTotalCost)) }}
+                      </span>
+                    </strong>
+                  </td>
+                  <td></td>
+                  <td></td>
+                </tr>
+              </tbody>
+            </table>
+          </v-card-text>
+          <v-card-actions>
+            <v-spacer />
+            <v-btn text @click="closeReport">Close</v-btn>
+          </v-card-actions>
+        </v-card>
+      </v-dialog>
+
+      <!-- All Users Report Dialog -->
+      <v-dialog v-model="allReportDialog" max-width="900">
+        <v-card>
+          <v-card-title>All Users Reports</v-card-title>
+          <v-card-text style="max-height:70vh; overflow:auto;">
+            <div style="display:flex; gap:.5rem; align-items:center; margin-bottom:.5rem;">
+              <v-select
+                v-model="selectedReportUserId"
+                :items="userSelectItems"
+                item-title="title"
+                item-value="value"
+                label="Select user"
+                dense
+                style="max-width:320px"
+              />
+            </div>
+            <div v-for="u in usersToShow" :key="u.id" style="margin-bottom:1.5rem;">
+              <div style="margin-bottom:0.5rem">
+                <p><strong>Username:</strong> {{ u.username }}</p>
+                <p><strong>Full Name:</strong> {{ u.fullName || 'N/A' }}</p>
+                <p><strong>Email:</strong> {{ u.email || 'N/A' }}</p>
+                <p><strong>User ID:</strong> {{ u.id }}</p>
+              </div>
+              <h3 style="margin:.5rem 0">Expenses</h3>
+              <div v-if="(u.expenses?.length ?? 0) === 0" style="color:#666">No expenses recorded.</div>
+              <table v-else style="width:100%;border-collapse:collapse;margin-top:0.25rem">
+                <thead>
+                  <tr>
+                    <th style="text-align:left;padding:.5rem;border-bottom:1px solid #ddd">Category</th>
+                    <th style="text-align:left;padding:.5rem;border-bottom:1px solid #ddd">Amount</th>
+                    <th style="text-align:left;padding:.5rem;border-bottom:1px solid #ddd">Description</th>
+                    <th style="text-align:left;padding:.5rem;border-bottom:1px solid #ddd">Date</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  <tr v-for="(exp, idx) in sortedExpenses(u.expenses ?? [])" :key="idx">
+                    <td style="padding:.5rem;border-bottom:1px solid #f0f0f0">{{ exp.category }}</td>
+                    <td style="padding:.5rem;border-bottom:1px solid #f0f0f0">
+                      <span :class="exp.category === 'Income' ? 'income-amount' : 'expense-amount'">
+                        {{ exp.category === 'Income' ? '▲ +' : '▼ -' }}{{ moneyFmt.format(Number(exp.cost) || 0) }}
+                      </span>
+                    </td>
+                    <td style="padding:.5rem;border-bottom:1px solid #f0f0f0">{{ exp.description || 'N/A' }}</td>
+                    <td style="padding:.5rem;border-bottom:1px solid #f0f0f0">{{ exp.date || 'N/A' }}</td>
+                  </tr>
+                  <tr>
+                    <td style="padding:.5rem"><strong>Total</strong></td>
+                    <td style="padding:.5rem">
+                      <strong>
+                        <span :class="totalFor(u.expenses || []) > 0 ? 'income-amount' : (totalFor(u.expenses || []) < 0 ? 'expense-amount' : 'total-zero')">
+                          {{ (totalFor(u.expenses || []) >= 0 ? '' : '-') + moneyFmt.format(Math.abs(totalFor(u.expenses || []))) }}
+                        </span>
+                      </strong>
+                    </td>
+                    <td></td>
+                    <td></td>
+                  </tr>
+                </tbody>
+              </table>
+              <hr style="border:none;border-top:1px solid #ddd;margin:1rem 0 0 0" />
+            </div>
+          </v-card-text>
+          <v-card-actions>
+            <v-spacer />
+            <v-btn text @click="closeAllReport">Close</v-btn>
+          </v-card-actions>
+        </v-card>
+      </v-dialog>
+    </section>
+  </div>
+</template>
 
 <style scoped>
 .page { display:block; padding: 24px 0 }
@@ -87,5 +311,19 @@ function getReport(id: string){
 .users-table { width:100%; border-collapse:collapse }
 .users-table th,.users-table td { padding:8px; border-bottom:1px solid var(--color-border); text-align:left }
 .edit-form { margin-top:12px; display:flex; flex-direction:column; gap:8px }
+.edit-form input {
+  padding: 8px 12px;
+  border: 1px solid #ccc;
+  border-radius: 4px;
+  font-size: 14px;
+}
+.edit-form input:focus {
+  outline: none;
+  border-color: #3b82f6;
+  box-shadow: 0 0 0 3px rgba(59, 130, 246, 0.1);
+}
 .actions { display:flex; gap:8px }
+.income-amount { color: #29a431; font-weight:600 }
+.expense-amount { color: #b71c1c; font-weight:600 }
+.total-zero { color: #000; font-weight:700 }
 </style>

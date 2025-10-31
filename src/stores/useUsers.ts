@@ -1,6 +1,6 @@
 import { ref } from 'vue'
 
-export type User = { id: string; username: string; password?: string; fullName?: string; email?: string;expenses?: { category: string; cost: number; description: string; date?: string }[] }
+export type User = { id: string; username: string; password?: string; fullName?: string; email?: string;expenses?: { id?: string; category: string; cost: number; description: string; date?: string }[] }
 const STORAGE_KEY = 'vue-demo-users'
 
 const users = ref<User[]>([])
@@ -95,5 +95,6 @@ export function useUsers() {
     logout,
     updateUser,
     deleteUser,
+    findByUsername
   }
 }
