@@ -10,76 +10,59 @@ import Ari from '@/assets/Ari.jpg'
 </script>
 
 <template>
-    <v-row>
-        <v-col cols="12" md="8" lg="6" class="pa-5" margin="auto">
-            <v-card class="pa-5">
-                <v-card-title>Credits</v-card-title>
-            </v-card>
+  <v-card class="pa-5" margin="auto" justify="center" align="center">
+    <v-card-title>Credits</v-card-title>
+  </v-card>
+  <v-row>
+    <v-col cols="12" md="6" class="pa-5" margin="auto">
+      <v-card class="pa-5 mx-2 my-3">
+        <v-card-title>Ivan Benedychuk (Project Manager)</v-card-title>
+        <v-img :src="Ivan" aspect-ratio="1.5"></v-img>
+        <v-card-text> • Lorem Ipsum </v-card-text>
+      </v-card>
 
-            <v-card class="pa-5">
-                <v-card-title>Ivan Benedychuk(Project Manager)</v-card-title>
-                <v-img :src="Ivan"></v-img>
-                <v-card-text>
-                    • Lorem Ipsum
-                </v-card-text>
-            </v-card>
+      <v-card class="pa-5 mx-2 my-3">
+        <v-card-title>Zachary Ostenberg (Programmer)</v-card-title>
+        <v-img :src="Zach" aspect-ratio="1.5"></v-img>
+        <v-card-text> Helped program the website. </v-card-text>
+      </v-card>
 
-            <v-card class="pa-5">
-                <v-card-title>Zachary Ostenberg (Programmer)</v-card-title>
-                <v-img :src="Zach" width="640" height="480"></v-img>
-                <v-card-text>
-                    Helped program the website.
-                </v-card-text>
-            </v-card>
+      <v-card class="pa-5 mx-2 my-3">
+        <v-card-title>Ari Poggenpohl (Programmer)</v-card-title>
+        <v-img :src="Ari" aspect-ratio="1.5"></v-img>
+        <v-card-text> Helped program the website. </v-card-text>
+      </v-card>
 
-            <v-card class="pa-5">
-                <v-card-title>Ari Poggenpohl (Programmer)</v-card-title>
-                <v-img :src="Ari"></v-img>
-                <v-card-text>
-                    Helped program the website.
-                </v-card-text>
-            </v-card>
+      <v-card class="pa-5 mx-2 my-3">
+        <v-card-title>Eshanyadeep Dhanjal (Programmer)</v-card-title>
+        <v-img :src="Eshan" aspect-ratio="1.5"></v-img>
+        <v-card-text> Helped program the website. </v-card-text>
+      </v-card>
+    </v-col>
+    <v-col cols="12" md="6" class="pa-5" margin="auto">
+      <v-card class="pa-5 mx-2 my-3">
+        <v-card-title>Laiona Duncan (Analyst)</v-card-title>
+        <v-img :src="Laiona" aspect-ratio="1.5"></v-img>
+        <v-card-text> • Lorem Ipsum </v-card-text>
+      </v-card>
 
-            <v-card class="pa-5">
-                <v-card-title>Eshanyadeep Dhanjal(Programmer)</v-card-title>
-                <v-img :src="Eshan"></v-img>
-                <v-card-text>
-                    Helped program the website.
-                </v-card-text>
-            </v-card>
+      <v-card class="pa-5 mx-2 my-3">
+        <v-card-title>Arthur Jara Garcia (Designer)</v-card-title>
+        <v-img :src="Arthur" aspect-ratio="1.5"></v-img>
+        <v-card-text> • Lorem Ipsum </v-card-text>
+      </v-card>
 
-            <v-card class="pa-5">
-                <v-card-title>Laiona Duncan(Analyst)</v-card-title>
-                <v-img :src="Laiona"></v-img>
-                <v-card-text>
-                    • Lorem Ipsum
-                </v-card-text>
-            </v-card>
+      <v-card class="pa-5 mx-2 my-3">
+        <v-card-title>Ekaterina Krestinskaia (Designer)</v-card-title>
+        <v-img :src="Ekaterina" aspect-ratio="1.5"></v-img>
+        <v-card-text> • Lorem Ipsum </v-card-text>
+      </v-card>
 
-            <v-card class="pa-5">
-                <v-card-title>Arthur Jara Garcia(Designer)</v-card-title>
-                <v-img :src="Arthur"></v-img>
-                <v-card-text>
-                    • Lorem Ipsum
-                </v-card-text>
-            </v-card>
-
-            <v-card class="pa-5">
-                <v-card-title>Ekaterina Krestinskaia(Designer)</v-card-title>
-                <v-img :src="Ekaterina"></v-img>
-                <v-card-text>
-                    • Lorem Ipsum
-                </v-card-text>
-            </v-card>
-
-            <v-card class="pa-5">
-                <v-card-title>Dominic Lima(Quality Control)</v-card-title>
-                <v-img :src="Dominic"></v-img>
-                <v-card-text>
-                    • Lorem Ipsum
-                </v-card-text>
-            </v-card>
-
-        </v-col>
-    </v-row>
+      <v-card class="pa-5 mx-2 my-3">
+        <v-card-title>Dominic Lima (Quality Control)</v-card-title>
+        <v-img :src="Dominic" aspect-ratio="1.5"></v-img>
+        <v-card-text> • Lorem Ipsum </v-card-text>
+      </v-card>
+    </v-col>
+  </v-row>
 </template>

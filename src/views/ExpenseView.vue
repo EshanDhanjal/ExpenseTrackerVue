@@ -23,25 +23,25 @@ function formatYMD(d: Date) {
 watch(currentFilter, (val) => {
   const today = new Date()
   switch (val) {
-    case 'Daily':
+    case 'Today':
       filterFrom.value = formatYMD(today)
       filterTo.value = formatYMD(today)
       break
-    case 'Weekly': {
+    case 'This Week': {
       const from = new Date(today)
       from.setDate(today.getDate() - 6)
       filterFrom.value = formatYMD(from)
       filterTo.value = formatYMD(today)
       break
     }
-    case 'Monthly': {
+    case 'This Month': {
       const from = new Date(today.getFullYear(), today.getMonth(), 1)
       const to = new Date(today.getFullYear(), today.getMonth() + 1, 0)
       filterFrom.value = formatYMD(from)
       filterTo.value = formatYMD(to)
       break
     }
-    case 'Yearly': {
+    case 'This Year': {
       const from = new Date(today.getFullYear(), 0, 1)
       const to = new Date(today.getFullYear(), 11, 31)
       filterFrom.value = formatYMD(from)
@@ -64,12 +64,12 @@ const categories = [
   { title: 'Healthcare' },
   { title: 'Other Expense' },
 ]
-const filters=[
-  { title: 'Daily' },
-  { title: 'Weekly' },
-  { title: 'Monthly' },
-  { title: 'Yearly' },
-  { title: 'All' }
+const filters = [
+  { title: 'Today' },
+  { title: 'This Week' },
+  { title: 'This Month' },
+  { title: 'This Year' },
+  { title: 'All' },
 ]
 const expenses = computed(() => currentUser.value?.expenses ?? [])
 
@@ -87,7 +87,7 @@ const moneyFmt = new Intl.NumberFormat('en-US', { style: 'currency', currency: '
 
 const filteredExpenses = computed(() => {
   const all = expenses.value.slice() // copy
-  const filter = (currentFilter.value || 'All')
+  const filter = currentFilter.value || 'All'
   const today = new Date()
 
   const matched = all.filter((e) => {
@@ -97,7 +97,11 @@ const filteredExpenses = computed(() => {
 
     switch (filter) {
       case 'Daily':
-        return dt.getFullYear() === today.getFullYear() && dt.getMonth() === today.getMonth() && dt.getDate() === today.getDate()
+        return (
+          dt.getFullYear() === today.getFullYear() &&
+          dt.getMonth() === today.getMonth() &&
+          dt.getDate() === today.getDate()
+        )
       case 'Weekly': {
         const diff = (today.getTime() - dt.getTime()) / (1000 * 60 * 60 * 24)
         return diff >= 0 && diff < 7
@@ -140,11 +144,16 @@ const totalCost = computed(() =>
     const c = Number(e.cost) || 0
     if (e.category === 'Income') return sum + c
     return sum - c
-  }, 0)
+  }, 0),
 )
 
 const editingIndex = ref<number | null>(null)
-const editingItem = ref<{ category: string; cost: number; description: string; date: string } | null>(null)
+const editingItem = ref<{
+  category: string
+  cost: number
+  description: string
+  date: string
+} | null>(null)
 const editDialog = ref(false)
 const addError = ref<string | null>(null)
 
@@ -157,13 +166,18 @@ function openEdit(idx: number) {
   const realIdx = currentUser.value.expenses.findIndex((e: any) => e.id === (item as any).id)
   if (realIdx < 0) return
   editingIndex.value = realIdx
-  editingItem.value = { category: item.category, cost: Number(item.cost), description: (item.description || '') as string, date: (item.date || '') as string }
+  editingItem.value = {
+    category: item.category,
+    cost: Number(item.cost),
+    description: (item.description || '') as string,
+    date: (item.date || '') as string,
+  }
   editDialog.value = true
 }
 
 function saveEdit() {
   if (editingIndex.value === null || !editingItem.value || !currentUser.value) return
-  if(editingItem.value.cost<=0){
+  if (editingItem.value.cost <= 0) {
     alert('Cost must be a valid positive number.')
     return
   }
@@ -171,7 +185,10 @@ function saveEdit() {
   if (!Array.isArray(currentUser.value.expenses)) currentUser.value.expenses = []
   // preserve id
   const existing = currentUser.value.expenses[idx] as any
-  currentUser.value.expenses[idx] = { id: existing?.id || Date.now().toString(), ...editingItem.value }
+  currentUser.value.expenses[idx] = {
+    id: existing?.id || Date.now().toString(),
+    ...editingItem.value,
+  }
   // Re-sort after edit in case the date changed
   currentUser.value.expenses.sort((a: any, b: any) => {
     const ta = parseYMD(a?.date)?.getTime() ?? 0
@@ -191,7 +208,16 @@ function cancelEdit() {
 }
 
 function addExpense() {
-  console.log('[ExpenseView] addExpense called', { newCategory: newCategory.value, newCost: newCost.value, newDescription: newDescription.value, newDate: newDate.value, currentUser: currentUser.value && { id: currentUser.value.id, username: currentUser.value.username } })
+  console.log('[ExpenseView] addExpense called', {
+    newCategory: newCategory.value,
+    newCost: newCost.value,
+    newDescription: newDescription.value,
+    newDate: newDate.value,
+    currentUser: currentUser.value && {
+      id: currentUser.value.id,
+      username: currentUser.value.username,
+    },
+  })
   addError.value = null
   if (!currentUser.value) {
     addError.value = 'No user is currently logged in.'
@@ -277,7 +303,10 @@ function deleteExpense(indexOrId: number | string) {
   <v-card class="pa-4">
     <v-card-title>Expenses for {{ currentUser?.username }}</v-card-title>
 
-    <div class="expense-form" style="display:flex;gap:.5rem;align-items:center;margin:.5rem 0;flex-wrap:wrap;">
+    <div
+      class="expense-form"
+      style="display: flex; gap: 0.5rem; align-items: center; margin: 0.5rem 0; flex-wrap: wrap"
+    >
       <v-select
         v-model="newCategory"
         :items="categories"
@@ -285,14 +314,14 @@ function deleteExpense(indexOrId: number | string) {
         item-value="title"
         label="Category"
         dense
-        style="min-width:160px"
+        style="min-width: 160px"
       ></v-select>
       <input v-model.number="newCost" type="number" placeholder="Amount" />
       <v-text-field v-model="newDescription" placeholder="Description" />
-      <v-text-field v-model="newDate" type="date" label="Date" dense style="min-width:160px" />
+      <v-text-field v-model="newDate" type="date" label="Date" dense style="min-width: 160px" />
       <v-btn @click="addExpense" color="green">Add Expense</v-btn>
     </div>
-    <div v-if="addError" style="color:#b71c1c;margin-bottom:.5rem">{{ addError }}</div>
+    <div v-if="addError" style="color: #b71c1c; margin-bottom: 0.5rem">{{ addError }}</div>
 
     <!-- Edit dialog -->
     <v-dialog v-model="editDialog" max-width="500">
@@ -300,9 +329,25 @@ function deleteExpense(indexOrId: number | string) {
         <v-card-title>Edit Expense</v-card-title>
         <v-card-text>
           <div v-if="editingItem">
-            <v-select v-model="editingItem.category" :items="categories" item-title="title" item-value="title" label="Category" dense></v-select>
-            <v-text-field v-model.number="editingItem.cost" type="number" label="Amount" dense></v-text-field>
-            <v-text-field v-model="editingItem.description" label="Description" dense></v-text-field>
+            <v-select
+              v-model="editingItem.category"
+              :items="categories"
+              item-title="title"
+              item-value="title"
+              label="Category"
+              dense
+            ></v-select>
+            <v-text-field
+              v-model.number="editingItem.cost"
+              type="number"
+              label="Amount"
+              dense
+            ></v-text-field>
+            <v-text-field
+              v-model="editingItem.description"
+              label="Description"
+              dense
+            ></v-text-field>
             <v-text-field v-model="editingItem.date" type="date" label="Date" dense></v-text-field>
           </div>
         </v-card-text>
@@ -314,7 +359,7 @@ function deleteExpense(indexOrId: number | string) {
       </v-card>
     </v-dialog>
 
-    <v-row style="align-items:center; gap:8px; margin-bottom:8px;">
+    <v-row style="align-items: center; gap: 8px; margin-bottom: 8px">
       <v-select
         v-model="currentFilter"
         :items="filters"
@@ -322,56 +367,88 @@ function deleteExpense(indexOrId: number | string) {
         item-value="title"
         label="Filter"
         dense
-        style="min-width:160px; max-width:200px"
+        style="min-width: 160px; max-width: 200px"
       ></v-select>
-      <v-text-field v-model="filterFrom" type="date" label="From" dense style="min-width:160px" />
-      <v-text-field v-model="filterTo" type="date" label="To" dense style="min-width:160px" />
+      <v-text-field v-model="filterFrom" type="date" label="From" dense style="min-width: 160px" />
+      <v-text-field v-model="filterTo" type="date" label="To" dense style="min-width: 160px" />
     </v-row>
 
-    <table class="expenses-table" style="width:100%;border-collapse:collapse;">
+    <table class="expenses-table" style="width: 100%; border-collapse: collapse">
       <thead>
         <tr>
-          <th style="text-align:left;padding:.5rem;border-bottom:1px solid #ddd">Category</th>
-          <th style="text-align:left;padding:.5rem;border-bottom:1px solid #ddd">Amount</th>
-          <th style="text-align:left;padding:.5rem;border-bottom:1px solid #ddd">Description</th>
-          <th style="text-align:left;padding:.5rem;border-bottom:1px solid #ddd">Date</th>
-          <th style="text-align:left;padding:.5rem;border-bottom:1px solid #ddd">Options</th>
+          <th style="text-align: left; padding: 0.5rem; border-bottom: 1px solid #ddd">Category</th>
+          <th style="text-align: left; padding: 0.5rem; border-bottom: 1px solid #ddd">Amount</th>
+          <th style="text-align: left; padding: 0.5rem; border-bottom: 1px solid #ddd">
+            Description
+          </th>
+          <th style="text-align: left; padding: 0.5rem; border-bottom: 1px solid #ddd">Date</th>
+          <th style="text-align: left; padding: 0.5rem; border-bottom: 1px solid #ddd">Options</th>
         </tr>
       </thead>
       <tbody>
-  <tr v-for="(item, idx) in filteredExpenses" :key="idx">
-            <td style="padding:.5rem;border-bottom:1px solid #f0f0f0">{{ item.category }}</td>
-          <td style="padding:.5rem;border-bottom:1px solid #f0f0f0">
+        <tr v-for="(item, idx) in filteredExpenses" :key="idx">
+          <td style="padding: 0.5rem; border-bottom: 1px solid #f0f0f0">{{ item.category }}</td>
+          <td style="padding: 0.5rem; border-bottom: 1px solid #f0f0f0">
             <span :class="item.category === 'Income' ? 'income-amount' : 'expense-amount'">
-              {{ item.category === 'Income' ? '▲ +' : '▼ -' }}{{ moneyFmt.format(Number(item.cost) || 0) }}
+              {{ item.category === 'Income' ? '▲ +' : '▼ -'
+              }}{{ moneyFmt.format(Number(item.cost) || 0) }}
             </span>
           </td>
-          <td style="padding:.5rem;border-bottom:1px solid #f0f0f0">{{ item.description }}</td>
-          <td style="padding:.5rem;border-bottom:1px solid #f0f0f0">{{ item.date }}</td>
-          <td style="padding:.5rem;border-bottom:1px solid #f0f0f0">
-            <v-btn icon color="red" @click="deleteExpense(idx)" aria-label="Delete expense" title="Delete expense">
+          <td style="padding: 0.5rem; border-bottom: 1px solid #f0f0f0">{{ item.description }}</td>
+          <td style="padding: 0.5rem; border-bottom: 1px solid #f0f0f0">{{ item.date }}</td>
+          <td style="padding: 0.5rem; border-bottom: 1px solid #f0f0f0">
+            <v-btn
+              icon
+              color="red"
+              @click="deleteExpense(idx)"
+              aria-label="Delete expense"
+              title="Delete expense"
+            >
               <v-icon>mdi-trash-can</v-icon>
             </v-btn>
-            <v-btn icon color="primary" @click="openEdit(idx)" aria-label="Edit expense" title="Edit expense">
+            <v-btn
+              icon
+              color="primary"
+              @click="openEdit(idx)"
+              aria-label="Edit expense"
+              title="Edit expense"
+            >
               <v-icon>mdi-pen</v-icon>
             </v-btn>
           </td>
         </tr>
 
         <tr>
-          <td style="padding:.5rem"><strong>Total</strong></td>
-            <td style="padding:.5rem"><strong><span :class="totalCost > 0 ? 'income-amount' : (totalCost < 0 ? 'expense-amount' : 'total-zero')">{{ (totalCost >= 0 ? '' : '-') + moneyFmt.format(Math.abs(totalCost)) }}</span></strong></td>
+          <td style="padding: 0.5rem"><strong>Total</strong></td>
+          <td style="padding: 0.5rem">
+            <strong
+              ><span
+                :class="
+                  totalCost > 0 ? 'income-amount' : totalCost < 0 ? 'expense-amount' : 'total-zero'
+                "
+                >{{ (totalCost >= 0 ? '' : '-') + moneyFmt.format(Math.abs(totalCost)) }}</span
+              ></strong
+            >
+          </td>
           <td></td>
           <td></td>
         </tr>
       </tbody>
     </table>
   </v-card>
-  
 </template>
 
 <style scoped>
-.income-amount { color: #29a431; /* green */ font-weight:600 }
-.expense-amount { color: #b71c1c; /* red */ font-weight:600 }
-.total-zero { color: #000; font-weight:700 }
+.income-amount {
+  color: #29a431; /* green */
+  font-weight: 600;
+}
+.expense-amount {
+  color: #b71c1c; /* red */
+  font-weight: 600;
+}
+.total-zero {
+  color: #000;
+  font-weight: 700;
+}
 </style>

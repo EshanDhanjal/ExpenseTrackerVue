@@ -12,7 +12,16 @@ const reportUser = ref<User | null>(null)
 const allReportDialog = ref(false)
 const selectedReportUserId = ref<string>('all')
 
-const usersList = computed(() => users.value)
+const usersList = computed(() => {
+  const sorted = [...users.value].sort((a, b) => {
+    // Admin always first
+    if (a.username === 'admin') return -1
+    if (b.username === 'admin') return 1
+    // Alphabetical for others
+    return (a.username || '').localeCompare(b.username || '')
+  })
+  return sorted
+})
 
 const moneyFmt = new Intl.NumberFormat('en-US', { style: 'currency', currency: 'USD' })
 
@@ -30,7 +39,8 @@ function dateMs(date?: string) {
   return isNaN(t) ? 0 : t
 }
 
-const sortedExpenses = (exps: any[] = []) => [...exps].sort((a, b) => dateMs(b?.date) - dateMs(a?.date))
+const sortedExpenses = (exps: any[] = []) =>
+  [...exps].sort((a, b) => dateMs(b?.date) - dateMs(a?.date))
 
 const reportExpenses = computed(() => sortedExpenses(reportUser.value?.expenses ?? []))
 const reportTotalCost = computed(() =>
@@ -38,7 +48,7 @@ const reportTotalCost = computed(() =>
     const c = Number(e.cost) || 0
     if (e.category === 'Income') return sum + c
     return sum - c
-  }, 0)
+  }, 0),
 )
 
 function totalFor(expenses: any[] = []) {
@@ -50,7 +60,14 @@ function totalFor(expenses: any[] = []) {
 
 // Flatten all users' expenses with owner info, newest-first
 const allReportRows = computed(() => {
-  const rows: Array<{ userId: string; username: string; category: string; cost: number; description?: string; date?: string }> = []
+  const rows: Array<{
+    userId: string
+    username: string
+    category: string
+    cost: number
+    description?: string
+    date?: string
+  }> = []
   for (const u of users.value) {
     const exps = (u.expenses ?? []) as any[]
     for (const e of exps) {
@@ -77,25 +94,40 @@ const allReportTotal = computed(() =>
     const c = Number(e.cost) || 0
     if (e.category === 'Income') return sum + c
     return sum - c
-  }, 0)
+  }, 0),
 )
 
 // Dropdown items and filtered list for full report
 const userSelectItems = computed(() => [
   { title: 'All Users', value: 'all' },
-  ...usersList.value.map(u => ({ title: u.username + (u.fullName ? ` (${u.fullName})` : ''), value: u.id }))
+  ...usersList.value.map((u) => ({
+    title: u.username + (u.fullName ? ` (${u.fullName})` : ''),
+    value: u.id,
+  })),
 ])
 
 const usersToShow = computed(() =>
   selectedReportUserId.value === 'all'
     ? usersList.value
-    : usersList.value.filter(u => u.id === selectedReportUserId.value)
+    : usersList.value.filter((u) => u.id === selectedReportUserId.value),
 )
 
-function startEdit(u: User) { editing.value = { ...u } }
-function cancelEdit() { editing.value = null }
+function startEdit(u: User) {
+  editing.value = { ...u }
+}
+function cancelEdit() {
+  editing.value = null
+}
 function saveEdit() {
   if (!editing.value) return
+  if (editing.value.username.trim() === '') {
+    alert('Username cannot be empty.')
+    return
+  }
+  if (editing.value.fullName && editing.value.fullName.length > 25) {
+    alert('Full name cannot exceed 25 characters.')
+    return
+  }
   updateUser(editing.value)
   editing.value = null
 }
@@ -108,9 +140,9 @@ function onDelete(id: string) {
   }
 }
 
-function getReport(id: string){
+function getReport(id: string) {
   if (!currentUser.value) return
-  const u = users.value.find(user => user.id === id)
+  const u = users.value.find((user) => user.id === id)
   if (!u) return
   reportUser.value = u
   reportDialog.value = true
@@ -130,43 +162,75 @@ function closeAllReport() {
 }
 </script>
 
-
-
-
 <template>
   <div class="page">
     <section class="users-wrap">
       <h2>Users</h2>
 
-  <div class="logged-in">Logged in as: <strong>{{ currentUser?.username }}</strong></div>
-  <v-btn v-if="currentUser?.username==='admin'" @click="openAllReport"> 
-    Generate Full Report
-  </v-btn>
-  <table class="users-table">
+      <div class="logged-in">
+        Logged in as: <strong>{{ currentUser?.username }}</strong>
+      </div>
+      <v-btn v-if="currentUser?.username === 'admin'" @click="openAllReport">
+        Generate Full Report
+      </v-btn>
+      <table class="users-table">
         <thead>
-          <tr><th>Username</th><th>Full name</th><th>Email</th><th>Actions</th></tr>
+          <tr>
+            <th>Username</th>
+            <th>Full name</th>
+            <th>Email</th>
+            <th>Actions</th>
+          </tr>
         </thead>
         <tbody>
           <template v-for="u in usersList" :key="u.id">
-            <tr v-if="currentUser && (currentUser.username==='admin' || currentUser.id===u.id)">
+            <tr v-if="currentUser && (currentUser.username === 'admin' || currentUser.id === u.id)">
               <td>{{ u.username }}</td>
               <td>{{ u.fullName }}</td>
               <td>{{ u.email }}</td>
               <td>
-                <button class="pa-3" v-if="currentUser && (currentUser.id === u.id || currentUser.username === 'admin')" @click="startEdit(u)">Edit</button>
-                <button class="pa-3" v-if="u.username !== 'admin' && currentUser && (currentUser.id === u.id || currentUser.username === 'admin')" @click="onDelete(u.id)">Delete</button>
-                <button class="pa-3" v-if="currentUser && (currentUser.id === u.id || currentUser.username === 'admin')" @click="getReport(u.id)">Get Report</button>
+                <button
+                  class="pa-3"
+                  v-if="
+                    currentUser && (currentUser.id === u.id || currentUser.username === 'admin')
+                  "
+                  @click="startEdit(u)"
+                >
+                  Edit
+                </button>
+                <button
+                  class="pa-3"
+                  v-if="
+                    u.username !== 'admin' &&
+                    currentUser &&
+                    (currentUser.id === u.id || currentUser.username === 'admin')
+                  "
+                  @click="onDelete(u.id)"
+                >
+                  Delete
+                </button>
+                <button
+                  class="pa-3"
+                  v-if="
+                    currentUser && (currentUser.id === u.id || currentUser.username === 'admin')
+                  "
+                  @click="getReport(u.id)"
+                >
+                  Get Report
+                </button>
               </td>
             </tr>
           </template>
-          <tr v-if="usersList.length === 0"><td colspan="4">No users yet.</td></tr>
+          <tr v-if="usersList.length === 0">
+            <td colspan="4">No users yet.</td>
+          </tr>
         </tbody>
       </table>
 
       <div v-if="editing" class="edit-form">
         <h3>Edit</h3>
         <label>Username</label>
-        <input v-model="editing.username"/>
+        <input v-model="editing.username" />
         <label>Full name</label>
         <input v-model="editing.fullName" />
         <label>Email</label>
@@ -182,41 +246,67 @@ function closeAllReport() {
         <v-card>
           <v-card-title>User Report</v-card-title>
           <v-card-text v-if="reportUser">
-            <div style="margin-bottom:1rem">
+            <div style="margin-bottom: 1rem">
               <p><strong>Username:</strong> {{ reportUser.username }}</p>
               <p><strong>Full Name:</strong> {{ reportUser.fullName || 'N/A' }}</p>
               <p><strong>Email:</strong> {{ reportUser.email || 'N/A' }}</p>
               <p><strong>User ID:</strong> {{ reportUser.id }}</p>
             </div>
-            
-            <h3 style="margin-top:1rem;margin-bottom:0.5rem">Expenses</h3>
-            <div v-if="reportExpenses.length === 0" style="color:#666">No expenses recorded.</div>
-            <table v-else style="width:100%;border-collapse:collapse;margin-top:0.5rem">
+
+            <h3 style="margin-top: 1rem; margin-bottom: 0.5rem">Expenses</h3>
+            <div v-if="reportExpenses.length === 0" style="color: #666">No expenses recorded.</div>
+            <table v-else style="width: 100%; border-collapse: collapse; margin-top: 0.5rem">
               <thead>
                 <tr>
-                  <th style="text-align:left;padding:.5rem;border-bottom:1px solid #ddd">Category</th>
-                  <th style="text-align:left;padding:.5rem;border-bottom:1px solid #ddd">Amount</th>
-                  <th style="text-align:left;padding:.5rem;border-bottom:1px solid #ddd">Description</th>
-                  <th style="text-align:left;padding:.5rem;border-bottom:1px solid #ddd">Date</th>
+                  <th style="text-align: left; padding: 0.5rem; border-bottom: 1px solid #ddd">
+                    Category
+                  </th>
+                  <th style="text-align: left; padding: 0.5rem; border-bottom: 1px solid #ddd">
+                    Amount
+                  </th>
+                  <th style="text-align: left; padding: 0.5rem; border-bottom: 1px solid #ddd">
+                    Description
+                  </th>
+                  <th style="text-align: left; padding: 0.5rem; border-bottom: 1px solid #ddd">
+                    Date
+                  </th>
                 </tr>
               </thead>
               <tbody>
                 <tr v-for="(exp, idx) in reportExpenses" :key="idx">
-                  <td style="padding:.5rem;border-bottom:1px solid #f0f0f0">{{ exp.category }}</td>
-                  <td style="padding:.5rem;border-bottom:1px solid #f0f0f0">
+                  <td style="padding: 0.5rem; border-bottom: 1px solid #f0f0f0">
+                    {{ exp.category }}
+                  </td>
+                  <td style="padding: 0.5rem; border-bottom: 1px solid #f0f0f0">
                     <span :class="exp.category === 'Income' ? 'income-amount' : 'expense-amount'">
-                      {{ exp.category === 'Income' ? '▲ +' : '▼ -' }}{{ moneyFmt.format(Number(exp.cost) || 0) }}
+                      {{ exp.category === 'Income' ? '▲ +' : '▼ -'
+                      }}{{ moneyFmt.format(Number(exp.cost) || 0) }}
                     </span>
                   </td>
-                  <td style="padding:.5rem;border-bottom:1px solid #f0f0f0">{{ exp.description || 'N/A' }}</td>
-                  <td style="padding:.5rem;border-bottom:1px solid #f0f0f0">{{ exp.date || 'N/A' }}</td>
+                  <td style="padding: 0.5rem; border-bottom: 1px solid #f0f0f0">
+                    {{ exp.description || 'N/A' }}
+                  </td>
+                  <td style="padding: 0.5rem; border-bottom: 1px solid #f0f0f0">
+                    {{ exp.date || 'N/A' }}
+                  </td>
                 </tr>
                 <tr>
-                  <td style="padding:.5rem"><strong>Total</strong></td>
-                  <td style="padding:.5rem">
+                  <td style="padding: 0.5rem"><strong>Total</strong></td>
+                  <td style="padding: 0.5rem">
                     <strong>
-                      <span :class="reportTotalCost > 0 ? 'income-amount' : (reportTotalCost < 0 ? 'expense-amount' : 'total-zero')">
-                        {{ (reportTotalCost >= 0 ? '' : '-') + moneyFmt.format(Math.abs(reportTotalCost)) }}
+                      <span
+                        :class="
+                          reportTotalCost > 0
+                            ? 'income-amount'
+                            : reportTotalCost < 0
+                              ? 'expense-amount'
+                              : 'total-zero'
+                        "
+                      >
+                        {{
+                          (reportTotalCost >= 0 ? '' : '-') +
+                          moneyFmt.format(Math.abs(reportTotalCost))
+                        }}
                       </span>
                     </strong>
                   </td>
@@ -237,8 +327,8 @@ function closeAllReport() {
       <v-dialog v-model="allReportDialog" max-width="900">
         <v-card>
           <v-card-title>All Users Reports</v-card-title>
-          <v-card-text style="max-height:70vh; overflow:auto;">
-            <div style="display:flex; gap:.5rem; align-items:center; margin-bottom:.5rem;">
+          <v-card-text style="max-height: 70vh; overflow: auto">
+            <div style="display: flex; gap: 0.5rem; align-items: center; margin-bottom: 0.5rem">
               <v-select
                 v-model="selectedReportUserId"
                 :items="userSelectItems"
@@ -246,44 +336,72 @@ function closeAllReport() {
                 item-value="value"
                 label="Select user"
                 dense
-                style="max-width:320px"
+                style="max-width: 320px"
               />
             </div>
-            <div v-for="u in usersToShow" :key="u.id" style="margin-bottom:1.5rem;">
-              <div style="margin-bottom:0.5rem">
+            <div v-for="u in usersToShow" :key="u.id" style="margin-bottom: 1.5rem">
+              <div style="margin-bottom: 0.5rem">
                 <p><strong>Username:</strong> {{ u.username }}</p>
                 <p><strong>Full Name:</strong> {{ u.fullName || 'N/A' }}</p>
                 <p><strong>Email:</strong> {{ u.email || 'N/A' }}</p>
                 <p><strong>User ID:</strong> {{ u.id }}</p>
               </div>
-              <h3 style="margin:.5rem 0">Expenses</h3>
-              <div v-if="(u.expenses?.length ?? 0) === 0" style="color:#666">No expenses recorded.</div>
-              <table v-else style="width:100%;border-collapse:collapse;margin-top:0.25rem">
+              <h3 style="margin: 0.5rem 0">Expenses</h3>
+              <div v-if="(u.expenses?.length ?? 0) === 0" style="color: #666">
+                No expenses recorded.
+              </div>
+              <table v-else style="width: 100%; border-collapse: collapse; margin-top: 0.25rem">
                 <thead>
                   <tr>
-                    <th style="text-align:left;padding:.5rem;border-bottom:1px solid #ddd">Category</th>
-                    <th style="text-align:left;padding:.5rem;border-bottom:1px solid #ddd">Amount</th>
-                    <th style="text-align:left;padding:.5rem;border-bottom:1px solid #ddd">Description</th>
-                    <th style="text-align:left;padding:.5rem;border-bottom:1px solid #ddd">Date</th>
+                    <th style="text-align: left; padding: 0.5rem; border-bottom: 1px solid #ddd">
+                      Category
+                    </th>
+                    <th style="text-align: left; padding: 0.5rem; border-bottom: 1px solid #ddd">
+                      Amount
+                    </th>
+                    <th style="text-align: left; padding: 0.5rem; border-bottom: 1px solid #ddd">
+                      Description
+                    </th>
+                    <th style="text-align: left; padding: 0.5rem; border-bottom: 1px solid #ddd">
+                      Date
+                    </th>
                   </tr>
                 </thead>
                 <tbody>
                   <tr v-for="(exp, idx) in sortedExpenses(u.expenses ?? [])" :key="idx">
-                    <td style="padding:.5rem;border-bottom:1px solid #f0f0f0">{{ exp.category }}</td>
-                    <td style="padding:.5rem;border-bottom:1px solid #f0f0f0">
+                    <td style="padding: 0.5rem; border-bottom: 1px solid #f0f0f0">
+                      {{ exp.category }}
+                    </td>
+                    <td style="padding: 0.5rem; border-bottom: 1px solid #f0f0f0">
                       <span :class="exp.category === 'Income' ? 'income-amount' : 'expense-amount'">
-                        {{ exp.category === 'Income' ? '▲ +' : '▼ -' }}{{ moneyFmt.format(Number(exp.cost) || 0) }}
+                        {{ exp.category === 'Income' ? '▲ +' : '▼ -'
+                        }}{{ moneyFmt.format(Number(exp.cost) || 0) }}
                       </span>
                     </td>
-                    <td style="padding:.5rem;border-bottom:1px solid #f0f0f0">{{ exp.description || 'N/A' }}</td>
-                    <td style="padding:.5rem;border-bottom:1px solid #f0f0f0">{{ exp.date || 'N/A' }}</td>
+                    <td style="padding: 0.5rem; border-bottom: 1px solid #f0f0f0">
+                      {{ exp.description || 'N/A' }}
+                    </td>
+                    <td style="padding: 0.5rem; border-bottom: 1px solid #f0f0f0">
+                      {{ exp.date || 'N/A' }}
+                    </td>
                   </tr>
                   <tr>
-                    <td style="padding:.5rem"><strong>Total</strong></td>
-                    <td style="padding:.5rem">
+                    <td style="padding: 0.5rem"><strong>Total</strong></td>
+                    <td style="padding: 0.5rem">
                       <strong>
-                        <span :class="totalFor(u.expenses || []) > 0 ? 'income-amount' : (totalFor(u.expenses || []) < 0 ? 'expense-amount' : 'total-zero')">
-                          {{ (totalFor(u.expenses || []) >= 0 ? '' : '-') + moneyFmt.format(Math.abs(totalFor(u.expenses || []))) }}
+                        <span
+                          :class="
+                            totalFor(u.expenses || []) > 0
+                              ? 'income-amount'
+                              : totalFor(u.expenses || []) < 0
+                                ? 'expense-amount'
+                                : 'total-zero'
+                          "
+                        >
+                          {{
+                            (totalFor(u.expenses || []) >= 0 ? '' : '-') +
+                            moneyFmt.format(Math.abs(totalFor(u.expenses || [])))
+                          }}
                         </span>
                       </strong>
                     </td>
@@ -292,7 +410,7 @@ function closeAllReport() {
                   </tr>
                 </tbody>
               </table>
-              <hr style="border:none;border-top:1px solid #ddd;margin:1rem 0 0 0" />
+              <hr style="border: none; border-top: 1px solid #ddd; margin: 1rem 0 0 0" />
             </div>
           </v-card-text>
           <v-card-actions>
@@ -306,11 +424,36 @@ function closeAllReport() {
 </template>
 
 <style scoped>
-.page { display:block; padding: 24px 0 }
-.users-wrap { width:900px; max-width:95%; background:var(--color-card-bg); color:var(--color-card-text); padding:20px; border-radius:8px; box-shadow:0 6px 18px rgba(0,0,0,0.06); margin: 1.5rem auto }
-.users-table { width:100%; border-collapse:collapse }
-.users-table th,.users-table td { padding:8px; border-bottom:1px solid var(--color-border); text-align:left }
-.edit-form { margin-top:12px; display:flex; flex-direction:column; gap:8px }
+.page {
+  display: block;
+  padding: 24px 0;
+}
+.users-wrap {
+  width: 900px;
+  max-width: 95%;
+  background: var(--color-card-bg);
+  color: var(--color-card-text);
+  padding: 20px;
+  border-radius: 8px;
+  box-shadow: 0 6px 18px rgba(0, 0, 0, 0.06);
+  margin: 1.5rem auto;
+}
+.users-table {
+  width: 100%;
+  border-collapse: collapse;
+}
+.users-table th,
+.users-table td {
+  padding: 8px;
+  border-bottom: 1px solid var(--color-border);
+  text-align: left;
+}
+.edit-form {
+  margin-top: 12px;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
 .edit-form input {
   padding: 8px 12px;
   border: 1px solid #ccc;
@@ -322,8 +465,20 @@ function closeAllReport() {
   border-color: #3b82f6;
   box-shadow: 0 0 0 3px rgba(59, 130, 246, 0.1);
 }
-.actions { display:flex; gap:8px }
-.income-amount { color: #29a431; font-weight:600 }
-.expense-amount { color: #b71c1c; font-weight:600 }
-.total-zero { color: #000; font-weight:700 }
+.actions {
+  display: flex;
+  gap: 8px;
+}
+.income-amount {
+  color: #29a431;
+  font-weight: 600;
+}
+.expense-amount {
+  color: #b71c1c;
+  font-weight: 600;
+}
+.total-zero {
+  color: #000;
+  font-weight: 700;
+}
 </style>
