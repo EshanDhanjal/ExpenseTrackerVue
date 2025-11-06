@@ -303,8 +303,9 @@ function deleteExpense(indexOrId: number | string) {
   <v-card class="pa-4">
     <v-card-title>Expenses for {{ currentUser?.username }}</v-card-title>
     <h2>Add New Expense</h2>
-    <div
+    <v-form
       class="expense-form"
+      @submit.prevent="addExpense"
       style="display: flex; gap: 0.5rem; align-items: center; margin: 0.5rem 0; flex-wrap: wrap"
     >
       <v-select
@@ -319,8 +320,8 @@ function deleteExpense(indexOrId: number | string) {
       <input v-model.number="newCost" type="number" placeholder="Amount" />
       <v-text-field v-model="newDescription" placeholder="Description" />
       <v-text-field v-model="newDate" type="date" label="Date" dense style="min-width: 160px" />
-      <v-btn @click="addExpense" color="green">Add Expense</v-btn>
-    </div>
+      <v-btn type="submit" color="green">Add Expense</v-btn>
+    </v-form>
     <div v-if="addError" style="color: #b71c1c; margin-bottom: 0.5rem">{{ addError }}</div>
 
     <!-- Edit dialog -->
