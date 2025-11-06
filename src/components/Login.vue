@@ -40,7 +40,7 @@
 <script setup lang="ts">
 import { ref, reactive } from 'vue'
 const emit = defineEmits<{ (e: 'login', payload: { username: string; password: string }): void }>()
-import {useUsers} from '../stores/useUsers'
+import { useUsers } from '../stores/useUsers'
 const username = ref('')
 const password = ref('')
 const showPassword = ref(false)
@@ -52,18 +52,31 @@ function validate() {
   errors.password = undefined
   submitError.value = ''
 
-  if (!username.value || !username.value.trim()) {
+  const uname = username.value?.trim() || ''
+  if (!uname) {
     errors.username = 'Username is required.'
   }
-  else if(useUsers().findByUsername(username.value.trim())&&useUsers().findByUsername(username.value.trim())?.password!==password.value){
-    errors.username = 'Username already in use.'
-  }
+
+  // Determine whether this is an existing user (login) or a new user (register)
+  const existing = useUsers().findByUsername?.(uname)
+
   if (!password.value) {
     errors.password = 'Password is required.'
-  } else if (password.value.length < 4||password.value.length>20) {
-    errors.password = 'Password must be between 4 and 20 characters.'
+  } else if (existing) {
+    // Existing user: ignore password complexity policy, just check match if stored
+    if (existing.password && existing.password !== password.value) {
+      errors.password = 'Incorrect password.'
+    }
+  } else {
+    // New user: enforce password policy
+    const failed: string[] = []
+    if (password.value.length < 8) failed.push('8+ characters')
+    if (!/[A-Z]/.test(password.value)) failed.push('a capital letter')
+    if (!/[^A-Za-z0-9]/.test(password.value)) failed.push('a special character')
+    if (failed.length) {
+      errors.password = `Password must include ${failed.join(', ')}.`
+    }
   }
-  
 
   return !errors.username && !errors.password
 }
@@ -93,7 +106,7 @@ function onSubmit() {
   color: var(--color-card-text);
   border-radius: 8px;
   padding: 20px;
-  box-shadow: 0 6px 18px rgba(0,0,0,0.06);
+  box-shadow: 0 6px 18px rgba(0, 0, 0, 0.06);
   display: flex;
   flex-direction: column;
   gap: 8px;

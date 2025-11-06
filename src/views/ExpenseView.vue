@@ -302,7 +302,7 @@ function deleteExpense(indexOrId: number | string) {
 <template>
   <v-card class="pa-4">
     <v-card-title>Expenses for {{ currentUser?.username }}</v-card-title>
-
+    <h2>Add New Expense</h2>
     <div
       class="expense-form"
       style="display: flex; gap: 0.5rem; align-items: center; margin: 0.5rem 0; flex-wrap: wrap"
@@ -358,8 +358,8 @@ function deleteExpense(indexOrId: number | string) {
         </v-card-actions>
       </v-card>
     </v-dialog>
-
-    <v-row style="align-items: center; gap: 8px; margin-bottom: 8px">
+    <h2>Filters</h2>
+    <v-row style="align-items: center; gap: 8px; margin-bottom: 8px; margin-top: 10px">
       <v-select
         v-model="currentFilter"
         :items="filters"
@@ -372,7 +372,7 @@ function deleteExpense(indexOrId: number | string) {
       <v-text-field v-model="filterFrom" type="date" label="From" dense style="min-width: 160px" />
       <v-text-field v-model="filterTo" type="date" label="To" dense style="min-width: 160px" />
     </v-row>
-
+    <h2>Expense List</h2>
     <table class="expenses-table" style="width: 100%; border-collapse: collapse">
       <thead>
         <tr>
