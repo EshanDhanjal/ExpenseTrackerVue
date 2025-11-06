@@ -40,7 +40,7 @@
 <script setup lang="ts">
 import { ref, reactive } from 'vue'
 const emit = defineEmits<{ (e: 'login', payload: { username: string; password: string }): void }>()
-import { useUsers } from '../stores/useUsers'
+import { useUsers, findByUsername } from '../stores/useUsers'
 const username = ref('')
 const password = ref('')
 const showPassword = ref(false)
@@ -53,19 +53,18 @@ function validate() {
   submitError.value = ''
 
   const uname = username.value?.trim() || ''
+  const existing = useUsers().findByUsername?.(uname)
   if (!uname) {
     errors.username = 'Username is required.'
   }
 
   // Determine whether this is an existing user (login) or a new user (register)
-  const existing = useUsers().findByUsername?.(uname)
-
   if (!password.value) {
     errors.password = 'Password is required.'
   } else if (existing) {
     // Existing user: ignore password complexity policy, just check match if stored
     if (existing.password && existing.password !== password.value) {
-      errors.password = 'Incorrect password.'
+      errors.password = 'Incorrect password for existing username.'
     }
   } else {
     // New user: enforce password policy

@@ -30,7 +30,7 @@ function saveUsers() {
   }
 }
 
-function findByUsername(username: string) {
+export function findByUsername(username: string) {
   return users.value.find((u) => u.username === username)
 }
 
