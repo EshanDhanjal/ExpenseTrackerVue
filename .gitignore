@@ -28,3 +28,11 @@ coverage
 *.sw?
 
 *.tsbuildinfo
+
+# Environment files (never commit secrets)
+.env
+*.env.local
+*.env.development.local
+*.env.test.local
+*.env.production.local
+backend/.env

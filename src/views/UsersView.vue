@@ -1,10 +1,19 @@
 <script setup lang="ts">
 import { ref, computed } from 'vue'
 import { useUsers } from '../stores/useUsers'
+import type { User as LocalUser } from '../stores/useUsers'
+import { useUsersRemote } from '../stores/useUsersRemote'
+import { useAuth } from '../stores/useAuth'
+import type { RemoteUser } from '../stores/useUsersRemote'
+import { useRouter } from 'vue-router'
 
-type User = { id: string; username: string; fullName?: string; email?: string; expenses?: any[] }
+type ExpenseRow = { category: string; cost: number; description: string; date?: string }
+type User = { id: string; username: string; fullName?: string; email?: string; expenses?: ExpenseRow[] }
 
+const router = useRouter()
 const { users, currentUser, updateUser, deleteUser } = useUsers()
+const { usersRemote, loadingUsers, usersError } = useUsersRemote()
+const { token, currentUser: authUser, logout } = useAuth()
 const editing = ref<User | null>(null)
 const reportDialog = ref(false)
 const reportUser = ref<User | null>(null)
@@ -12,8 +21,23 @@ const reportUser = ref<User | null>(null)
 const allReportDialog = ref(false)
 const selectedReportUserId = ref<string>('all')
 
+// Prefer remote users when authenticated, else fallback to local demo users.
+// Map remote user shape to local User interface so template can rely on unified fields.
+const effectiveUsers = computed<User[]>(() => {
+  if (token.value) {
+    return usersRemote.value.map((u: RemoteUser) => ({
+      id: u.id,
+      username: u.username,
+      fullName: u.full_name ?? '',
+      email: u.email ?? '',
+      expenses: []
+    }))
+  }
+  return users.value
+})
+
 const usersList = computed(() => {
-  const sorted = [...users.value].sort((a, b) => {
+  const sorted = [...effectiveUsers.value].sort((a, b) => {
     // Admin always first
     if (a.username === 'admin') return -1
     if (b.username === 'admin') return 1
@@ -39,8 +63,8 @@ function dateMs(date?: string) {
   return isNaN(t) ? 0 : t
 }
 
-const sortedExpenses = (exps: any[] = []) =>
-  [...exps].sort((a, b) => dateMs(b?.date) - dateMs(a?.date))
+const sortedExpenses = (exps: ExpenseRow[] = []) =>
+  [...exps].sort((a, b) => dateMs(b.date) - dateMs(a.date))
 
 const reportExpenses = computed(() => sortedExpenses(reportUser.value?.expenses ?? []))
 const reportTotalCost = computed(() =>
@@ -51,51 +75,14 @@ const reportTotalCost = computed(() =>
   }, 0),
 )
 
-function totalFor(expenses: any[] = []) {
+function totalFor(expenses: ExpenseRow[] = []) {
   return expenses.reduce((sum, e) => {
-    const c = Number(e?.cost) || 0
-    return e?.category === 'Income' ? sum + c : sum - c
+    const c = Number(e.cost) || 0
+    return e.category === 'Income' ? sum + c : sum - c
   }, 0)
 }
 
-// Flatten all users' expenses with owner info, newest-first
-const allReportRows = computed(() => {
-  const rows: Array<{
-    userId: string
-    username: string
-    category: string
-    cost: number
-    description?: string
-    date?: string
-  }> = []
-  for (const u of users.value) {
-    const exps = (u.expenses ?? []) as any[]
-    for (const e of exps) {
-      rows.push({
-        userId: u.id,
-        username: u.username,
-        category: e.category,
-        cost: Number(e.cost) || 0,
-        description: e.description,
-        date: e.date,
-      })
-    }
-  }
-  rows.sort((a, b) => {
-    const da = a.date ? new Date(a.date).getTime() : 0
-    const db = b.date ? new Date(b.date).getTime() : 0
-    return db - da
-  })
-  return rows
-})
-
-const allReportTotal = computed(() =>
-  allReportRows.value.reduce((sum, e) => {
-    const c = Number(e.cost) || 0
-    if (e.category === 'Income') return sum + c
-    return sum - c
-  }, 0),
-)
+// (Removed unused allReportRows computation to satisfy lint rules)
 
 // Dropdown items and filtered list for full report
 const userSelectItems = computed(() => [
@@ -111,6 +98,9 @@ const usersToShow = computed(() =>
     ? usersList.value
     : usersList.value.filter((u) => u.id === selectedReportUserId.value),
 )
+
+// Prefer backend auth user for display; fallback to local demo user
+const displayCurrentUser = computed(() => authUser.value || currentUser.value)
 
 function startEdit(u: User) {
   editing.value = { ...u }
@@ -128,7 +118,21 @@ function saveEdit() {
     alert('Full name cannot exceed 25 characters.')
     return
   }
-  updateUser(editing.value)
+  // Normalize expenses to match User type (ensure description string)
+  const normalized = editing.value.expenses?.map(e => ({
+    id: (e as unknown as { id?: string }).id,
+    category: e.category,
+    cost: Number(e.cost) || 0,
+    description: e.description,
+    date: e.date
+  }))
+  updateUser({
+    id: editing.value.id,
+    username: editing.value.username,
+    fullName: editing.value.fullName,
+    email: editing.value.email,
+    expenses: normalized
+  } as LocalUser)
   editing.value = null
 }
 
@@ -160,6 +164,13 @@ function openAllReport() {
 function closeAllReport() {
   allReportDialog.value = false
 }
+
+function onLogout() {
+  if (token.value) {
+    logout()
+    router.push({ name: 'login' })
+  }
+}
 </script>
 
 <template>
@@ -167,8 +178,15 @@ function closeAllReport() {
     <section class="users-wrap">
       <h2>Users</h2>
 
-      <div class="logged-in">
-        Logged in as: <strong>{{ currentUser?.username }}</strong>
+      <div class="logged-in" v-if="displayCurrentUser">
+        Logged in as: <strong>{{ displayCurrentUser?.username }}</strong>
+        <v-btn v-if="token" size="small" variant="tonal" style="margin-left:8px" @click="onLogout">Log out</v-btn>
+      </div>
+      <div v-else class="logged-out">Not logged in. Showing local demo users.</div>
+
+      <div v-if="token">
+        <div v-if="loadingUsers">Loading remote users...</div>
+        <div v-else-if="usersError" class="error">{{ usersError }}</div>
       </div>
       <v-btn v-if="currentUser?.username === 'admin'" @click="openAllReport">
         Generate Full Report
@@ -221,7 +239,7 @@ function closeAllReport() {
               </td>
             </tr>
           </template>
-          <tr v-if="usersList.length === 0">
+          <tr v-if="usersList.length === 0 && !loadingUsers">
             <td colspan="4">No users yet.</td>
           </tr>
         </tbody>

@@ -1,3 +1,4 @@
+<!-- eslint-disable vue/multi-word-component-names -->
 <template>
   <div class="login-page">
     <form class="login-card" @submit.prevent="onSubmit">
@@ -30,6 +31,7 @@
 
       <div class="actions">
         <button type="submit" class="primary">Log in</button>
+        <button type="button" class="secondary" @click="openRegister">Create account</button>
       </div>
 
       <div v-if="submitError" class="submit-error">{{ submitError }}</div>
@@ -38,9 +40,11 @@
 </template>
 
 <script setup lang="ts">
-import { ref, reactive } from 'vue'
-const emit = defineEmits<{ (e: 'login', payload: { username: string; password: string }): void }>()
-import { useUsers, findByUsername } from '../stores/useUsers'
+import { ref, reactive, onMounted } from 'vue'
+const emit = defineEmits<{
+  (e: 'login', payload: { username: string; password: string }): void
+  (e: 'open-register', payload: { username: string; password: string }): void
+}>()
 const username = ref('')
 const password = ref('')
 const showPassword = ref(false)
@@ -51,45 +55,37 @@ function validate() {
   errors.username = undefined
   errors.password = undefined
   submitError.value = ''
-
-  const uname = username.value?.trim() || ''
-  const existing = useUsers().findByUsername?.(uname)
-  if (!uname) {
-    errors.username = 'Username is required.'
-  }
-
-  // Determine whether this is an existing user (login) or a new user (register)
-  if (!password.value) {
-    errors.password = 'Password is required.'
-  } else if (existing) {
-    // Existing user: ignore password complexity policy, just check match if stored
-    if (existing.password && existing.password !== password.value) {
-      errors.password = 'Incorrect password for existing username.'
-    }
-  } else {
-    // New user: enforce password policy
-    const failed: string[] = []
-    if (password.value.length < 8) failed.push('8+ characters')
-    if (!/[A-Z]/.test(password.value)) failed.push('a capital letter')
-    if (!/[^A-Za-z0-9]/.test(password.value)) failed.push('a special character')
-    if (failed.length) {
-      errors.password = `Password must include ${failed.join(', ')}.`
-    }
-  }
-
+  const uname = username.value.trim()
+  if (!uname) errors.username = 'Username is required.'
+  if (!password.value) errors.password = 'Password is required.'
   return !errors.username && !errors.password
 }
 
 function onSubmit() {
   if (!validate()) return
-
-  // emit the login event to the parent; real auth would call an API here
   try {
     emit('login', { username: username.value.trim(), password: password.value })
-  } catch (e) {
+  } catch {
     submitError.value = 'Failed to submit login.'
   }
 }
+
+function openRegister() {
+  // Do NOT require username/password to open register; pass what the user has typed (can be empty)
+  errors.username = undefined
+  errors.password = undefined
+  submitError.value = ''
+  try {
+    emit('open-register', { username: username.value.trim(), password: password.value })
+  } catch {
+    submitError.value = 'Failed to open registration.'
+  }
+}
+
+onMounted(() => {
+  const el = document.getElementById('username') as HTMLInputElement | null
+  el?.focus()
+})
 </script>
 
 <style scoped>
@@ -141,12 +137,21 @@ label {
   display: flex;
   justify-content: center;
   margin-top: 8px;
+  gap: 8px;
 }
 .primary {
   background: var(--color-accent);
   color: var(--color-card-text);
   padding: 8px 14px;
   border: none;
+  border-radius: 6px;
+  cursor: pointer;
+}
+.secondary {
+  background: var(--color-card-bg-soft);
+  color: var(--color-card-text);
+  padding: 8px 14px;
+  border: 1px solid var(--color-border);
   border-radius: 6px;
   cursor: pointer;
 }

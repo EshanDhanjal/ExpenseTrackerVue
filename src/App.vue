@@ -1,7 +1,8 @@
 <script setup lang="ts">
 import router from './router'
 import { useUsers } from './stores/useUsers'
-import { computed, ref } from 'vue'
+import { computed } from 'vue'
+import { useAuth } from './stores/useAuth'
 
 const links = [
   { name: 'GitHub', url: 'https://github.com' },
@@ -13,14 +14,19 @@ const links = [
 
 // Define currentUser as a ref (or get it from your store if needed)
  const currentUser = useUsers().currentUser
+ const { token, currentUser: authUser, logout: authLogout } = useAuth()
+ const isAuthed = computed(() => !!(token.value || authUser.value))
 
- const usersLinkLabel = computed(() =>
-currentUser.value?.username === 'admin' ? 'Users' : (currentUser.value ? 'My Info' : 'Users')
-)
+ const usersLinkLabel = computed(() => 'Users')
+ const isAdmin = computed(() => authUser.value?.username === 'admin' || currentUser.value?.username === 'admin')
 
 function logOut() {
+  if (isAuthed.value) {
+    authLogout()
+  }
+  // Clear demo user as well for consistency
   currentUser.value = null
-  router.push({ name: 'home' })
+  router.push({ name: 'login' })
 }
 </script>
 <template>
@@ -28,9 +34,9 @@ function logOut() {
     <header class="app-header pa-5" justify="center">
       <nav>
         <router-link to="/">Home</router-link>
-        <router-link to="/login">Login</router-link>
-        <router-link to="/users" v-if="currentUser">{{usersLinkLabel}}</router-link>
-        <router-link to="/expenses" v-if="currentUser">My Expenses</router-link>
+        <router-link v-if="!isAuthed" to="/login">Login</router-link>
+  <router-link to="/users" v-if="isAdmin">{{usersLinkLabel}}</router-link>
+  <router-link to="/expenses" v-if="isAuthed">My Expenses</router-link>
         <router-link to="/about">About</router-link>
         <router-link to="/contact">Contact</router-link>
         <router-link to="/credits">Credits</router-link>
@@ -57,7 +63,7 @@ function logOut() {
 
           </div>
           <div>
-            <v-btn v-if="currentUser" @click="logOut" color="red">
+            <v-btn v-if="isAuthed" @click="logOut" color="red">
               Log Out
             </v-btn>
             </div>

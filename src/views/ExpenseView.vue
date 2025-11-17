@@ -1,8 +1,19 @@
 <script setup lang="ts">
-import { useUsers } from '../stores/useUsers'
+import { useAuth } from '../stores/useAuth'
+import { useExpenses } from '../stores/useExpenses'
 import { computed, ref, watch } from 'vue'
+import { useRouter } from 'vue-router'
 
-const { users, currentUser, updateUser } = useUsers()
+type UIExpense = {
+  id?: string | number
+  category: string
+  cost: number | string
+  description?: string | null
+  date?: string | null
+}
+
+const router = useRouter()
+const { currentUser, logout, token } = useAuth()
 
 const newCategory = ref('')
 const newCost = ref<number | null>(null)
@@ -71,9 +82,14 @@ const filters = [
   { title: 'This Year' },
   { title: 'All' },
 ]
-const expenses = computed(() => currentUser.value?.expenses ?? [])
+// Use remote expenses store; fall back to local embedded expenses if remote not yet loaded.
+const { expenses: remoteExpenses, addExpense: addExpenseRemote, deleteExpense: deleteExpenseRemote, loading: expensesLoading, error: expensesError } = useExpenses()
+const expenses = computed<UIExpense[]>(() => {
+  if (remoteExpenses.value.length > 0) return remoteExpenses.value.map(e => ({ id: e.id, category: e.category, cost: e.amount, description: e.description ?? undefined, date: e.date }))
+  return []
+})
 
-function parseYMD(dateStr?: string) {
+function parseYMD(dateStr?: string | null) {
   if (!dateStr) return null
   const parts = dateStr.split('-')
   if (parts.length !== 3) return null
@@ -85,30 +101,30 @@ function parseYMD(dateStr?: string) {
 
 const moneyFmt = new Intl.NumberFormat('en-US', { style: 'currency', currency: 'USD' })
 
-const filteredExpenses = computed(() => {
-  const all = expenses.value.slice() // copy
+const filteredExpenses = computed<UIExpense[]>(() => {
+  const all = expenses.value.slice() as UIExpense[] // copy
   const filter = currentFilter.value || 'All'
   const today = new Date()
 
-  const matched = all.filter((e) => {
+  const matched = all.filter((e: UIExpense) => {
     if (!e || !e.date) return filter === 'All'
     const dt = parseYMD(e.date)
     if (!dt) return filter === 'All'
 
     switch (filter) {
-      case 'Daily':
+      case 'Today':
         return (
           dt.getFullYear() === today.getFullYear() &&
           dt.getMonth() === today.getMonth() &&
           dt.getDate() === today.getDate()
         )
-      case 'Weekly': {
+      case 'This Week': {
         const diff = (today.getTime() - dt.getTime()) / (1000 * 60 * 60 * 24)
         return diff >= 0 && diff < 7
       }
-      case 'Monthly':
+      case 'This Month':
         return dt.getFullYear() === today.getFullYear() && dt.getMonth() === today.getMonth()
-      case 'Yearly':
+      case 'This Year':
         return dt.getFullYear() === today.getFullYear()
       case 'All':
       default:
@@ -117,7 +133,7 @@ const filteredExpenses = computed(() => {
   })
 
   // sort newest first by date (parsed). Items with missing/invalid date go to the end.
-  matched.sort((a, b) => {
+  matched.sort((a: UIExpense, b: UIExpense) => {
     const da = parseYMD(a.date)?.getTime() ?? 0
     const db = parseYMD(b.date)?.getTime() ?? 0
     return db - da
@@ -127,7 +143,7 @@ const filteredExpenses = computed(() => {
   const fromDt = parseYMD(filterFrom.value)
   const toDt = parseYMD(filterTo.value)
   if (fromDt || toDt) {
-    return matched.filter((e) => {
+    return matched.filter((e: UIExpense) => {
       const dt = parseYMD(e.date)
       if (!dt) return false
       if (fromDt && dt.getTime() < fromDt.getTime()) return false
@@ -140,168 +156,69 @@ const filteredExpenses = computed(() => {
 })
 
 const totalCost = computed(() =>
-  filteredExpenses.value.reduce((sum, e) => {
+  filteredExpenses.value.reduce((sum: number, e: UIExpense) => {
     const c = Number(e.cost) || 0
     if (e.category === 'Income') return sum + c
     return sum - c
   }, 0),
 )
-
-const editingIndex = ref<number | null>(null)
-const editingItem = ref<{
-  category: string
-  cost: number
-  description: string
-  date: string
-} | null>(null)
-const editDialog = ref(false)
 const addError = ref<string | null>(null)
 
-function openEdit(idx: number) {
-  // idx refers to position in filteredExpenses; map back to the user's expense array by id/identity
-  const list = filteredExpenses.value
-  const item = list[idx]
-  if (!item || !currentUser.value || !Array.isArray(currentUser.value.expenses)) return
-  // find the index in the user's actual expenses array by id
-  const realIdx = currentUser.value.expenses.findIndex((e: any) => e.id === (item as any).id)
-  if (realIdx < 0) return
-  editingIndex.value = realIdx
-  editingItem.value = {
-    category: item.category,
-    cost: Number(item.cost),
-    description: (item.description || '') as string,
-    date: (item.date || '') as string,
-  }
-  editDialog.value = true
-}
-
-function saveEdit() {
-  if (editingIndex.value === null || !editingItem.value || !currentUser.value) return
-  if (editingItem.value.cost <= 0) {
-    alert('Cost must be a valid positive number.')
-    return
-  }
-  const idx = editingIndex.value
-  if (!Array.isArray(currentUser.value.expenses)) currentUser.value.expenses = []
-  // preserve id
-  const existing = currentUser.value.expenses[idx] as any
-  currentUser.value.expenses[idx] = {
-    id: existing?.id || Date.now().toString(),
-    ...editingItem.value,
-  }
-  // Re-sort after edit in case the date changed
-  currentUser.value.expenses.sort((a: any, b: any) => {
-    const ta = parseYMD(a?.date)?.getTime() ?? 0
-    const tb = parseYMD(b?.date)?.getTime() ?? 0
-    return tb - ta
-  })
-  if (typeof updateUser === 'function') updateUser(currentUser.value)
-  editDialog.value = false
-  editingIndex.value = null
-  editingItem.value = null
-}
-
-function cancelEdit() {
-  editDialog.value = false
-  editingIndex.value = null
-  editingItem.value = null
-}
-
-function addExpense() {
-  console.log('[ExpenseView] addExpense called', {
-    newCategory: newCategory.value,
-    newCost: newCost.value,
-    newDescription: newDescription.value,
-    newDate: newDate.value,
-    currentUser: currentUser.value && {
-      id: currentUser.value.id,
-      username: currentUser.value.username,
-    },
-  })
+async function addExpense() {
   addError.value = null
   if (!currentUser.value) {
     addError.value = 'No user is currently logged in.'
-    console.warn('[ExpenseView] cannot add expense: no currentUser')
     return
   }
   const category = (newCategory.value || '').trim()
-  const cost = Number(newCost.value)
+  const amount = Number(newCost.value)
   const description = (newDescription.value || '').trim()
-  const date = newDate.value || new Date().toISOString().slice(0, 10)
-  if (!category) {
-    addError.value = 'Please choose a category.'
-    return
-  }
-  if (isNaN(cost) || cost <= 0) {
-    addError.value = 'Please enter a valid positive amount.'
-    return
-  }
+  const date = newDate.value
+  if (!category) { addError.value = 'Please choose a category.'; return }
+  if (!Number.isFinite(amount) || amount <= 0) { addError.value = 'Please enter a valid positive amount.'; return }
+  if (!date) { addError.value = 'Please select a date.'; return }
 
-  // Initialize expenses array if needed
-  if (!Array.isArray(currentUser.value.expenses)) {
-    currentUser.value.expenses = []
+  // Remote first
+  const created = await addExpenseRemote({ userId: currentUser.value.id, category, amount, description: (description || undefined), date })
+  if (!created) {
+    // Fallback: do nothing silently (remote is source of truth now)
   }
 
-  // Create expense with unique id
-  const id = Date.now().toString() + Math.random().toString(36).slice(2, 9)
-  currentUser.value.expenses.push({ id, category, cost, description, date })
-  // Keep expenses sorted by date (newest first) after adding
-  currentUser.value.expenses.sort((a: any, b: any) => {
-    const ta = parseYMD(a?.date)?.getTime() ?? 0
-    const tb = parseYMD(b?.date)?.getTime() ?? 0
-    return tb - ta
-  })
-
-  // Persist via store
-  const updated = updateUser(currentUser.value)
-  if (!updated) {
-    // Fallback: save directly to localStorage
-    try {
-      const allUsers = users.value
-      const idx = allUsers.findIndex((u) => u.id === currentUser.value!.id)
-      if (idx >= 0) {
-        allUsers[idx] = currentUser.value
-        localStorage.setItem('vue-demo-users', JSON.stringify(allUsers))
-        console.log('[ExpenseView] fallback save succeeded')
-      } else {
-        addError.value = 'Failed to save expense (user not found in store).'
-      }
-    } catch (err) {
-      addError.value = 'Failed to save expense to localStorage.'
-      console.error(err)
-    }
-  }
-
-  // Clear form
   newCategory.value = ''
   newCost.value = null
   newDescription.value = ''
   newDate.value = ''
 }
 
-function deleteExpense(indexOrId: number | string) {
-  if (!currentUser.value || !Array.isArray(currentUser.value.expenses)) return
-  if (typeof indexOrId === 'number') {
-    // index into filteredExpenses -> map to real array by id
-    const item = filteredExpenses.value[indexOrId]
-    if (!item) return
-    const idx = currentUser.value.expenses.findIndex((e: any) => e.id === item.id)
-    if (idx >= 0) currentUser.value.expenses.splice(idx, 1)
-  } else {
-    const idx = currentUser.value.expenses.findIndex((e: any) => e.id === indexOrId)
-    if (idx >= 0) currentUser.value.expenses.splice(idx, 1)
+async function deleteExpense(indexOrId: number | string) {
+  if (!currentUser.value) return
+  // If remote expenses loaded, attempt remote delete
+  if (remoteExpenses.value.length > 0) {
+    const id = typeof indexOrId === 'number' ? filteredExpenses.value[indexOrId]?.id : indexOrId
+    if (!id) return
+  const ok = await deleteExpenseRemote(id as string | number)
+    if (!ok) {
+      // if remote delete failed, do nothing
+    }
+    return
   }
+  // No local mode anymore
+}
 
-  // Persist via store if available
-  if (typeof updateUser === 'function') {
-    updateUser(currentUser.value)
+function onLogout() {
+  if (token?.value) {
+    logout()
+    router.push({ name: 'login' })
   }
 }
 </script>
 
 <template>
   <v-card class="pa-4">
-    <v-card-title>Expenses for {{ currentUser?.username }}</v-card-title>
+  <v-card-title style="display:flex; align-items:center; justify-content:space-between; gap:8px">
+    <span>Expenses for {{ currentUser?.username }} <span v-if="expensesLoading" style="font-size:0.8em;">(Loading...)</span></span>
+    <v-btn v-if="token" size="small" variant="tonal" color="red" @click="onLogout">Log out</v-btn>
+  </v-card-title>
     <h2>Add New Expense</h2>
     <v-form
       class="expense-form"
@@ -318,47 +235,13 @@ function deleteExpense(indexOrId: number | string) {
         style="min-width: 160px"
       ></v-select>
       <input v-model.number="newCost" type="number" placeholder="Amount" />
-      <v-text-field v-model="newDescription" placeholder="Description" />
+  <v-text-field v-model="newDescription" placeholder="Description (optional)" />
       <v-text-field v-model="newDate" type="date" label="Date" dense style="min-width: 160px" />
       <v-btn type="submit" color="green">Add Expense</v-btn>
     </v-form>
-    <div v-if="addError" style="color: #b71c1c; margin-bottom: 0.5rem">{{ addError }}</div>
+  <div v-if="addError" style="color: #b71c1c; margin-bottom: 0.5rem">{{ addError }}</div>
+  <div v-if="expensesError" style="color:#b71c1c; margin-bottom:0.5rem">{{ expensesError }}</div>
 
-    <!-- Edit dialog -->
-    <v-dialog v-model="editDialog" max-width="500">
-      <v-card>
-        <v-card-title>Edit Expense</v-card-title>
-        <v-card-text>
-          <div v-if="editingItem">
-            <v-select
-              v-model="editingItem.category"
-              :items="categories"
-              item-title="title"
-              item-value="title"
-              label="Category"
-              dense
-            ></v-select>
-            <v-text-field
-              v-model.number="editingItem.cost"
-              type="number"
-              label="Amount"
-              dense
-            ></v-text-field>
-            <v-text-field
-              v-model="editingItem.description"
-              label="Description"
-              dense
-            ></v-text-field>
-            <v-text-field v-model="editingItem.date" type="date" label="Date" dense></v-text-field>
-          </div>
-        </v-card-text>
-        <v-card-actions>
-          <v-spacer />
-          <v-btn text @click="cancelEdit">Cancel</v-btn>
-          <v-btn color="primary" @click="saveEdit">Save</v-btn>
-        </v-card-actions>
-      </v-card>
-    </v-dialog>
     <h2>Filters</h2>
     <v-row style="align-items: center; gap: 8px; margin-bottom: 8px; margin-top: 10px">
       <v-select
@@ -407,15 +290,7 @@ function deleteExpense(indexOrId: number | string) {
             >
               <v-icon>mdi-trash-can</v-icon>
             </v-btn>
-            <v-btn
-              icon
-              color="primary"
-              @click="openEdit(idx)"
-              aria-label="Edit expense"
-              title="Edit expense"
-            >
-              <v-icon>mdi-pen</v-icon>
-            </v-btn>
+            <!-- Edit functionality disabled until backend supports updates -->
           </td>
         </tr>
 
