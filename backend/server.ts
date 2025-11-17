@@ -10,8 +10,8 @@
 // NOTE: Do NOT import this file from client-side code. It runs in Node only.
 
 import 'dotenv/config'
-import * as express from 'express'
-import * as cors from 'cors'
+import express from 'express'
+import cors from 'cors'
 import { Pool } from 'pg'
 import * as bcrypt from 'bcrypt'
 import * as jwt from 'jsonwebtoken'
@@ -32,7 +32,7 @@ const MIN_PASSWORD_LENGTH = Math.max(1, Number(MIN_PW_LEN_ENV) || 8)
 const pool = new Pool({ connectionString: DATABASE_URL })
 
 // Basic Express app setup.
-const app = express.default ? express.default() : express()
+const app = express()
 app.use(cors())
 app.use(express.json())
 
@@ -49,7 +49,7 @@ async function query<T extends Record<string, unknown> = Record<string, unknown>
 }
 
 // Health check endpoint — confirms DB connectivity.
-app.get('/api/health', async (_req, res) => {
+app.get('/api/health', async (_req: express.Request, res: express.Response) => {
 	try {
 		// Simple lightweight query (no table dependency): version()
 		const rows = await query<{ version: string }>('SELECT version() as version')
@@ -80,7 +80,7 @@ function presentUser(row: Record<string, unknown>) {
 }
 
 // List users (omit password hash for security) — protected, requires auth token
-app.get('/api/users', authMiddleware, async (_req, res) => {
+app.get('/api/users', authMiddleware, async (_req: express.Request, res: express.Response) => {
 	try {
 		const rows = await query('SELECT id, username, full_name, email FROM users ORDER BY username')
 		res.json(rows)
@@ -91,7 +91,7 @@ app.get('/api/users', authMiddleware, async (_req, res) => {
 })
 
 // Registration endpoint — creates user with hashed password
-app.post('/api/auth/register', async (req, res) => {
+app.post('/api/auth/register', async (req: express.Request, res: express.Response) => {
 	const { username, email, fullName, password } = (req.body ?? {}) as Record<string, string | undefined>
 	if (!username) return res.status(400).json({ error: 'username required' })
 	if (!email) return res.status(400).json({ error: 'email required' })
@@ -118,7 +118,7 @@ app.post('/api/auth/register', async (req, res) => {
 })
 
 // Login endpoint — verifies password and returns JWT
-app.post('/api/auth/login', async (req, res) => {
+app.post('/api/auth/login', async (req: express.Request, res: express.Response) => {
 	const { username, password } = (req.body ?? {}) as Record<string, string | undefined>
 	if (!username || !password) return res.status(400).json({ error: 'username and password required' })
 	try {
@@ -156,7 +156,7 @@ app.post('/api/auth/login', async (req, res) => {
 })
 
 // Simple delete endpoint
-app.delete('/api/users/:id', authMiddleware, async (req, res) => {
+app.delete('/api/users/:id', authMiddleware, async (req: express.Request, res: express.Response) => {
 	const { id } = req.params
 	try {
 		const rows = await query('DELETE FROM users WHERE id = $1 RETURNING id', [id])
@@ -182,7 +182,7 @@ app.delete('/api/users/:id', authMiddleware, async (req, res) => {
 // );
 
 // List expenses (optionally filtered by userId, year, month)
-app.get('/api/expenses', async (req, res) => {
+app.get('/api/expenses', async (req: express.Request, res: express.Response) => {
 	const { userId, year, month } = req.query as Record<string, string | undefined>
 	const params: unknown[] = []
 	const where: string[] = []
@@ -200,7 +200,7 @@ app.get('/api/expenses', async (req, res) => {
 })
 
 // Create expense
-app.post('/api/expenses', authMiddleware, async (req, res) => {
+app.post('/api/expenses', authMiddleware, async (req: express.Request, res: express.Response) => {
 	const { userId, expense_type, amount, description, month, day, year } = req.body || {}
 	if (!userId) return res.status(400).json({ error: 'userId required' })
 	if (!expense_type || typeof expense_type !== 'string') return res.status(400).json({ error: 'expense_type required' })
@@ -228,7 +228,7 @@ app.post('/api/expenses', authMiddleware, async (req, res) => {
 })
 
 // Delete expense
-app.delete('/api/expenses/:id', authMiddleware, async (req, res) => {
+app.delete('/api/expenses/:id', authMiddleware, async (req: express.Request, res: express.Response) => {
 	const { id } = req.params
 	try {
 		const rows = await query('DELETE FROM expenses WHERE id = $1 RETURNING id', [id])
@@ -241,7 +241,7 @@ app.delete('/api/expenses/:id', authMiddleware, async (req, res) => {
 })
 
 // Summary by expense_type (income vs expenses) for a user & optional year/month
-app.get('/api/expenses/summary', authMiddleware, async (req, res) => {
+app.get('/api/expenses/summary', authMiddleware, async (req: express.Request, res: express.Response) => {
 	const { userId, year, month } = req.query as Record<string, string | undefined>
 	if (!userId) return res.status(400).json({ error: 'userId required' })
 	const params: unknown[] = [userId]

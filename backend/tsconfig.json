@@ -1,0 +1,12 @@
+{
+  "extends": "../tsconfig.node.json",
+  "compilerOptions": {
+    "esModuleInterop": true,
+    "allowSyntheticDefaultImports": true,
+    "skipLibCheck": true,
+    "moduleResolution": "node",
+    "module": "CommonJS"
+  },
+  "include": ["server.ts"],
+  "exclude": ["**/__tests__/**"]
+}
