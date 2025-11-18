@@ -83,9 +83,22 @@ const filters = [
   { title: 'All' },
 ]
 // Use remote expenses store; fall back to local embedded expenses if remote not yet loaded.
-const { expenses: remoteExpenses, addExpense: addExpenseRemote, deleteExpense: deleteExpenseRemote, loading: expensesLoading, error: expensesError } = useExpenses()
+const {
+  expenses: remoteExpenses,
+  addExpense: addExpenseRemote,
+  deleteExpense: deleteExpenseRemote,
+  loading: expensesLoading,
+  error: expensesError,
+} = useExpenses()
 const expenses = computed<UIExpense[]>(() => {
-  if (remoteExpenses.value.length > 0) return remoteExpenses.value.map(e => ({ id: e.id, category: e.category, cost: e.amount, description: e.description ?? undefined, date: e.date }))
+  if (remoteExpenses.value.length > 0)
+    return remoteExpenses.value.map((e) => ({
+      id: e.id,
+      category: e.category,
+      cost: e.amount,
+      description: e.description ?? undefined,
+      date: e.date,
+    }))
   return []
 })
 
@@ -174,12 +187,27 @@ async function addExpense() {
   const amount = Number(newCost.value)
   const description = (newDescription.value || '').trim()
   const date = newDate.value
-  if (!category) { addError.value = 'Please choose a category.'; return }
-  if (!Number.isFinite(amount) || amount <= 0) { addError.value = 'Please enter a valid positive amount.'; return }
-  if (!date) { addError.value = 'Please select a date.'; return }
+  if (!category) {
+    addError.value = 'Please choose a category.'
+    return
+  }
+  if (!Number.isFinite(amount) || amount <= 0) {
+    addError.value = 'Please enter a valid positive amount.'
+    return
+  }
+  if (!date) {
+    addError.value = 'Please select a date.'
+    return
+  }
 
   // Remote first
-  const created = await addExpenseRemote({ userId: currentUser.value.id, category, amount, description: (description || undefined), date })
+  const created = await addExpenseRemote({
+    userId: currentUser.value.id,
+    category,
+    amount,
+    description: description || undefined,
+    date,
+  })
   if (!created) {
     // Fallback: do nothing silently (remote is source of truth now)
   }
@@ -196,7 +224,7 @@ async function deleteExpense(indexOrId: number | string) {
   if (remoteExpenses.value.length > 0) {
     const id = typeof indexOrId === 'number' ? filteredExpenses.value[indexOrId]?.id : indexOrId
     if (!id) return
-  const ok = await deleteExpenseRemote(id as string | number)
+    const ok = await deleteExpenseRemote(id as string | number)
     if (!ok) {
       // if remote delete failed, do nothing
     }
@@ -215,10 +243,14 @@ function onLogout() {
 
 <template>
   <v-card class="pa-4">
-  <v-card-title style="display:flex; align-items:center; justify-content:space-between; gap:8px">
-    <span>Expenses for {{ currentUser?.username }} <span v-if="expensesLoading" style="font-size:0.8em;">(Loading...)</span></span>
-    <v-btn v-if="token" size="small" variant="tonal" color="red" @click="onLogout">Log out</v-btn>
-  </v-card-title>
+    <v-card-title
+      style="display: flex; align-items: center; justify-content: space-between; gap: 8px"
+    >
+      <span
+        >Expenses for {{ currentUser?.username }}
+        <span v-if="expensesLoading" style="font-size: 0.8em">(Loading...)</span></span
+      >
+    </v-card-title>
     <h2>Add New Expense</h2>
     <v-form
       class="expense-form"
@@ -235,12 +267,14 @@ function onLogout() {
         style="min-width: 160px"
       ></v-select>
       <input v-model.number="newCost" type="number" placeholder="Amount" />
-  <v-text-field v-model="newDescription" placeholder="Description (optional)" />
+      <v-text-field v-model="newDescription" placeholder="Description (optional)" />
       <v-text-field v-model="newDate" type="date" label="Date" dense style="min-width: 160px" />
       <v-btn type="submit" color="green">Add Expense</v-btn>
     </v-form>
-  <div v-if="addError" style="color: #b71c1c; margin-bottom: 0.5rem">{{ addError }}</div>
-  <div v-if="expensesError" style="color:#b71c1c; margin-bottom:0.5rem">{{ expensesError }}</div>
+    <div v-if="addError" style="color: #b71c1c; margin-bottom: 0.5rem">{{ addError }}</div>
+    <div v-if="expensesError" style="color: #b71c1c; margin-bottom: 0.5rem">
+      {{ expensesError }}
+    </div>
 
     <h2>Filters</h2>
     <v-row style="align-items: center; gap: 8px; margin-bottom: 8px; margin-top: 10px">

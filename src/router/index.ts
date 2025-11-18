@@ -13,33 +13,35 @@ const routes = [
   { path: '/login', name: 'login', component: LoginView },
   { path: '/users', name: 'users', component: UsersView, meta: { requiresAuth: true } },
   { path: '/expenses', name: 'expenses', component: ExpenseView, meta: { requiresAuth: true } },
-  {path: '/about', name: 'about', component: About },
-  {path: '/contact' , name: 'contact', component: Contact },
-  {path: '/credits', name: 'credits', component: Credits }
+  { path: '/about', name: 'about', component: About },
+  { path: '/contact', name: 'contact', component: Contact },
+  { path: '/credits', name: 'credits', component: Credits },
 ]
 
 const router = createRouter({
   history: createWebHistory(),
-  routes
+  routes,
 })
 
 // Navigation guard to protect routes that require authentication
 router.beforeEach((to, from, next) => {
   const { token, currentUser } = useAuth()
-
   const isAuthed = !!(token.value || currentUser.value)
+
+  // Protect routes that require auth
   if (to.meta.requiresAuth && !isAuthed) {
-    // Redirect to login if trying to access protected route without being logged in
     next({ name: 'login' })
-  } else if (to.name === 'login' && isAuthed) {
-    // If already authenticated, skip login page
-    next({ name: 'expenses' })
-  } else if (to.name === 'users' && isAuthed && currentUser.value?.username !== 'admin') {
-    // Non-admins should not access Users page
-    next({ name: 'expenses' })
-  } else {
-    next()
+    return
   }
+
+  // If already authenticated, skip login page
+  if (to.name === 'login' && isAuthed) {
+    next({ name: 'expenses' })
+    return
+  }
+
+  // Allow all authenticated users to reach /users; component will handle role-based visibility
+  next()
 })
 
 export default router
