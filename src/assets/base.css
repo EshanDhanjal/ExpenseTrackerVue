@@ -23,39 +23,23 @@
 
 /* semantic color variables for this project */
 :root {
-  /* Site theme (light by default for editors) */
-  --color-background: #1039b3; /* deep navy */
-  --color-background-soft: #0b2a6b;
-  --color-background-mute: #0e376f;
+  --color-background: #ffffff;
+  --color-background-soft: #f5f5f5;
+  --color-background-mute: #e0e0e0;
 
   --color-card-bg: var(--vt-c-white);
   --color-card-bg-soft: var(--vt-c-white-soft);
-  --color-card-text: #0b2545; /* dark indigo for text on white cards */
+  --color-card-text: #333;
 
-  --color-border: rgba(175, 100, 100, 0.06);
-  --color-border-hover: rgba(255,255,255,0.09);
+  --color-border: #ddd;
+  --color-border-hover: #bbb;
 
-  --color-heading: #cfe8ff; /* soft light blue for headings on dark bg */
-  --color-text: rgba(235,235,255,0.92); /* readable pale text on dark bg */
+  --color-heading: #333;
+  --color-text: #666;
 
-  --color-accent: #ffd39f; /* warm complementary accent (peach) */
+  --color-accent: #3b82f6;
 
   --section-gap: 160px;
-}
-
-@media (prefers-color-scheme: dark) {
-  :root {
-    /* Use a deep navy instead of pure black for a softer dark background */
-    --color-background: #3563ed; /* deep navy */
-    --color-background-soft: #0b2a6b;
-    --color-background-mute: #0e376f;
-
-    --color-border: var(--vt-c-divider-dark-2);
-    --color-border-hover: var(--vt-c-divider-dark-1);
-
-    --color-heading: var(--vt-c-text-dark-1);
-    --color-text: var(--vt-c-text-dark-2);
-  }
 }
 
 *,
@@ -69,7 +53,7 @@
 body {
   min-height: 100vh;
   color: var(--color-text);
-  background: var(--color-background);
+  background: #f5f5f5;
   transition:
     color 0.5s,
     background-color 0.5s;

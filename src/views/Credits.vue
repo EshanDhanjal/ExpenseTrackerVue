@@ -10,59 +10,149 @@ import Ari from '@/assets/Ari.jpg'
 </script>
 
 <template>
-  <v-card class="pa-5" margin="auto" justify="center" align="center">
-    <v-card-title>Credits</v-card-title>
-  </v-card>
-  <v-row>
-    <v-col cols="12" md="6" class="pa-5" margin="auto">
-      <v-card class="pa-5 mx-2 my-3">
-        <v-card-title>Ivan Benedychuk (Project Manager)</v-card-title>
-        <v-img :src="Ivan" aspect-ratio="1.5"></v-img>
-        <v-card-text> • Lorem Ipsum </v-card-text>
-      </v-card>
+  <div class="credits-page">
+    <div class="credits-content">
+      <h2 class="credits-title">Credits</h2>
+      <div class="divider"></div>
 
-      <v-card class="pa-5 mx-2 my-3">
-        <v-card-title>Zachary Ostenberg (Programmer)</v-card-title>
-        <v-img :src="Zach" aspect-ratio="1.5"></v-img>
-        <v-card-text> Helped program the website. </v-card-text>
-      </v-card>
+      <div class="credits-list">
+        <div class="credit-item">
+          <img :src="Ivan" alt="Ivan Benedychuk" class="credit-image" />
+          <h3 class="credit-name">Ivan Benedychuk (Project Manager)</h3>
+          <div class="credit-text">• Lorem Ipsum</div>
+        </div>
+        <div class="divider-small"></div>
 
-      <v-card class="pa-5 mx-2 my-3">
-        <v-card-title>Ari Poggenpohl (Programmer)</v-card-title>
-        <v-img :src="Ari" aspect-ratio="1.5"></v-img>
-        <v-card-text> Helped program the website. </v-card-text>
-      </v-card>
+        <div class="credit-item">
+          <img :src="Zach" alt="Zachary Ostenberg" class="credit-image" />
+          <h3 class="credit-name">Zachary Ostenberg (Programmer)</h3>
+          <div class="credit-text">Helped program the website.</div>
+        </div>
+        <div class="divider-small"></div>
 
-      <v-card class="pa-5 mx-2 my-3">
-        <v-card-title>Eshanyadeep Dhanjal (Programmer)</v-card-title>
-        <v-img :src="Eshan" aspect-ratio="1.5"></v-img>
-        <v-card-text> Helped program the website. </v-card-text>
-      </v-card>
-    </v-col>
-    <v-col cols="12" md="6" class="pa-5" margin="auto">
-      <v-card class="pa-5 mx-2 my-3">
-        <v-card-title>Laiona Duncan (Analyst)</v-card-title>
-        <v-img :src="Laiona" aspect-ratio="1.5"></v-img>
-        <v-card-text> • Lorem Ipsum </v-card-text>
-      </v-card>
+        <div class="credit-item">
+          <img :src="Ari" alt="Ari Poggenpohl" class="credit-image" />
+          <h3 class="credit-name">Ari Poggenpohl (Programmer)</h3>
+          <div class="credit-text">Helped program the website.</div>
+        </div>
+        <div class="divider-small"></div>
 
-      <v-card class="pa-5 mx-2 my-3">
-        <v-card-title>Arthur Jara Garcia (Designer)</v-card-title>
-        <v-img :src="Arthur" aspect-ratio="1.5"></v-img>
-        <v-card-text> • Lorem Ipsum </v-card-text>
-      </v-card>
+        <div class="credit-item">
+          <img :src="Eshan" alt="Eshanyadeep Dhanjal" class="credit-image" />
+          <h3 class="credit-name">Eshanyadeep Dhanjal (Programmer)</h3>
+          <div class="credit-text">Helped program the website.</div>
+        </div>
+        <div class="divider-small"></div>
 
-      <v-card class="pa-5 mx-2 my-3">
-        <v-card-title>Ekaterina Krestinskaia (Designer)</v-card-title>
-        <v-img :src="Ekaterina" aspect-ratio="1.5"></v-img>
-        <v-card-text> • Lorem Ipsum </v-card-text>
-      </v-card>
+        <div class="credit-item">
+          <img :src="Laiona" alt="Laiona Duncan" class="credit-image" />
+          <h3 class="credit-name">Laiona Duncan (Analyst)</h3>
+          <div class="credit-text">• Lorem Ipsum</div>
+        </div>
+        <div class="divider-small"></div>
 
-      <v-card class="pa-5 mx-2 my-3">
-        <v-card-title>Dominic Lima (Quality Control)</v-card-title>
-        <v-img :src="Dominic" aspect-ratio="1.5"></v-img>
-        <v-card-text> • Lorem Ipsum </v-card-text>
-      </v-card>
-    </v-col>
-  </v-row>
+        <div class="credit-item">
+          <img :src="Arthur" alt="Arthur Jara Garcia" class="credit-image" />
+          <h3 class="credit-name">Arthur Jara Garcia (Designer)</h3>
+          <div class="credit-text">• Lorem Ipsum</div>
+        </div>
+        <div class="divider-small"></div>
+
+        <div class="credit-item">
+          <img :src="Ekaterina" alt="Ekaterina Krestinskaia" class="credit-image" />
+          <h3 class="credit-name">Ekaterina Krestinskaia (Designer)</h3>
+          <div class="credit-text">• Lorem Ipsum</div>
+        </div>
+        <div class="divider-small"></div>
+
+        <div class="credit-item">
+          <img :src="Dominic" alt="Dominic Lima" class="credit-image" />
+          <h3 class="credit-name">Dominic Lima (Quality Control)</h3>
+          <div class="credit-text">• Lorem Ipsum</div>
+        </div>
+      </div>
+    </div>
+  </div>
 </template>
+
+<style scoped>
+.credits-page {
+  padding: 20px;
+  max-width: 1200px;
+  margin: 0 auto;
+}
+
+.credits-content {
+  background: white;
+  padding: 30px;
+  border-radius: 8px;
+  box-shadow: 0 2px 8px rgba(0, 0, 0, 0.1);
+}
+
+.credits-title {
+  font-size: 24px;
+  font-weight: 600;
+  color: #2c3e50;
+  margin-bottom: 10px;
+  border-left: 4px solid #3498db;
+  padding-left: 15px;
+}
+
+.divider {
+  height: 1px;
+  background: #ddd;
+  margin-bottom: 30px;
+}
+
+.credits-list {
+  display: flex;
+  flex-direction: column;
+}
+
+.credit-item {
+  display: flex;
+  align-items: flex-start;
+  gap: 20px;
+  margin-bottom: 20px;
+}
+
+.credit-image {
+  width: 150px;
+  height: 150px;
+  object-fit: cover;
+  border-radius: 4px;
+  border: 1px solid #ddd;
+  flex-shrink: 0;
+}
+
+.credit-name {
+  font-size: 16px;
+  font-weight: 600;
+  color: #2c3e50;
+  margin-bottom: 8px;
+}
+
+.credit-text {
+  font-size: 14px;
+  color: #666;
+  line-height: 1.6;
+}
+
+.divider-small {
+  height: 1px;
+  background: #ddd;
+  margin: 20px 0;
+}
+
+@media (max-width: 768px) {
+  .credit-item {
+    flex-direction: column;
+    align-items: center;
+    text-align: center;
+  }
+  
+  .credit-text {
+    text-align: left;
+  }
+}
+</style>

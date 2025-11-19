@@ -1,11 +1,41 @@
 <script setup lang="ts">
 import { ref, computed } from 'vue'
 import { useUsers } from '../stores/useUsers'
+import type { User as LocalUser } from '../stores/useUsers'
+import { useUsersRemote } from '../stores/useUsersRemote'
+import { useAuth } from '../stores/useAuth'
+import type { RemoteUser } from '../stores/useUsersRemote'
+import { useRouter } from 'vue-router'
 
-type User = { id: string; username: string; fullName?: string; email?: string; expenses?: any[] }
+type ExpenseRow = { category: string; cost: number; description: string; date?: string }
+type User = { id: string; username: string; fullName?: string; email?: string; expenses?: ExpenseRow[] }
 
-const { users, currentUser, updateUser, deleteUser } = useUsers()
+const router = useRouter()
+const { users, currentUser: localUser, updateUser, deleteUser } = useUsers()
+const { usersRemote, loadingUsers, usersError } = useUsersRemote()
+const { token, currentUser: authUser, logout } = useAuth()
+
+// Prefer remote users when authenticated, else fallback to local demo users.
+// Map remote user shape to local User interface so template can rely on unified fields.
+const effectiveUsers = computed<User[]>(() => {
+  if (token.value) {
+    return usersRemote.value.map((u: RemoteUser) => ({
+      id: u.id,
+      username: u.username,
+      fullName: u.full_name ?? '',
+      email: u.email ?? '',
+      expenses: []
+    }))
+  }
+  return users.value
+})
+
+// Prefer backend auth user for display; fallback to local demo user
+const displayCurrentUser = computed(() => authUser.value || localUser.value)
 const editing = ref<User | null>(null)
+const editDialog = ref(false)
+const deleteDialog = ref(false)
+const userToDelete = ref<User | null>(null)
 const reportDialog = ref(false)
 const reportUser = ref<User | null>(null)
 // Full report across all users
@@ -13,7 +43,7 @@ const allReportDialog = ref(false)
 const selectedReportUserId = ref<string>('all')
 
 const usersList = computed(() => {
-  const sorted = [...users.value].sort((a, b) => {
+  const sorted = [...effectiveUsers.value].sort((a, b) => {
     // Admin always first
     if (a.username === 'admin') return -1
     if (b.username === 'admin') return 1
@@ -58,44 +88,8 @@ function totalFor(expenses: any[] = []) {
   }, 0)
 }
 
-// Flatten all users' expenses with owner info, newest-first
-const allReportRows = computed(() => {
-  const rows: Array<{
-    userId: string
-    username: string
-    category: string
-    cost: number
-    description?: string
-    date?: string
-  }> = []
-  for (const u of users.value) {
-    const exps = (u.expenses ?? []) as any[]
-    for (const e of exps) {
-      rows.push({
-        userId: u.id,
-        username: u.username,
-        category: e.category,
-        cost: Number(e.cost) || 0,
-        description: e.description,
-        date: e.date,
-      })
-    }
-  }
-  rows.sort((a, b) => {
-    const da = a.date ? new Date(a.date).getTime() : 0
-    const db = b.date ? new Date(b.date).getTime() : 0
-    return db - da
-  })
-  return rows
-})
-
-const allReportTotal = computed(() =>
-  allReportRows.value.reduce((sum, e) => {
-    const c = Number(e.cost) || 0
-    if (e.category === 'Income') return sum + c
-    return sum - c
-  }, 0),
-)
+// Note: Combined report would need backend API support for fetching all expenses
+// For now, combined report functionality is disabled when using backend
 
 // Dropdown items and filtered list for full report
 const userSelectItems = computed(() => [
@@ -114,9 +108,11 @@ const usersToShow = computed(() =>
 
 function startEdit(u: User) {
   editing.value = { ...u }
+  editDialog.value = true
 }
 function cancelEdit() {
   editing.value = null
+  editDialog.value = false
 }
 function saveEdit() {
   if (!editing.value) return
@@ -128,21 +124,47 @@ function saveEdit() {
     alert('Full name cannot exceed 25 characters.')
     return
   }
-  updateUser(editing.value)
+  // Normalize expenses to match User type (ensure description string)
+  const normalized = editing.value.expenses?.map(e => ({
+    id: (e as unknown as { id?: string }).id,
+    category: e.category,
+    cost: Number(e.cost) || 0,
+    description: e.description,
+    date: e.date
+  }))
+  updateUser({
+    id: editing.value.id,
+    username: editing.value.username,
+    fullName: editing.value.fullName,
+    email: editing.value.email,
+    expenses: normalized
+  } as LocalUser)
   editing.value = null
+  editDialog.value = false
 }
 
-function onDelete(id: string) {
-  const ok = deleteUser(id)
-  if (!ok) {
-    // optional: show a message or ignore
-    // console.warn('Not allowed to delete this user')
+function confirmDelete(u: User) {
+  userToDelete.value = u
+  deleteDialog.value = true
+}
+
+function cancelDelete() {
+  userToDelete.value = null
+  deleteDialog.value = false
+}
+
+function onDelete() {
+  if (!userToDelete.value) return
+  const ok = deleteUser(userToDelete.value.id)
+  if (ok) {
+    deleteDialog.value = false
+    userToDelete.value = null
   }
 }
 
 function getReport(id: string) {
-  if (!currentUser.value) return
-  const u = users.value.find((user) => user.id === id)
+  if (!displayCurrentUser.value) return
+  const u = effectiveUsers.value.find((user) => user.id === id)
   if (!u) return
   reportUser.value = u
   reportDialog.value = true
@@ -160,84 +182,113 @@ function openAllReport() {
 function closeAllReport() {
   allReportDialog.value = false
 }
+
+function onLogout() {
+  if (token.value) {
+    logout()
+    router.push({ name: 'login' })
+  }
+}
 </script>
 
 <template>
-  <div class="page">
-    <section class="users-wrap">
-      <h2>Users</h2>
-
-      <div class="logged-in">
-        Logged in as: <strong>{{ currentUser?.username }}</strong>
+  <div class="users-page">
+    <div class="users-content">
+      <div class="logged-in" v-if="displayCurrentUser">
+        Logged in as: <strong>{{ displayCurrentUser?.username }}</strong>
+        <v-btn v-if="token" size="small" variant="tonal" style="margin-left:8px" @click="onLogout">Log out</v-btn>
       </div>
-      <v-btn v-if="currentUser?.username === 'admin'" @click="openAllReport">
-        Generate Full Report
-      </v-btn>
+      <div v-else class="logged-out">Not logged in. Showing local demo users.</div>
+
+      <div v-if="token">
+        <div v-if="loadingUsers">Loading remote users...</div>
+        <div v-else-if="usersError" class="error">{{ usersError }}</div>
+      </div>
+
+      <h2 class="welcome">Welcome, {{ displayCurrentUser?.username }}</h2>
+
+      <div v-if="displayCurrentUser?.username === 'admin'" class="admin-actions">
+        <router-link to="/combined-report" class="report-link-btn">View Combined Report</router-link>
+      </div>
+
       <table class="users-table">
         <thead>
           <tr>
             <th>Username</th>
-            <th>Full name</th>
             <th>Email</th>
-            <th>Actions</th>
+            <th>Type</th>
+            <th>Individual Report</th>
+            <th></th>
+            <th></th>
           </tr>
         </thead>
         <tbody>
           <template v-for="u in usersList" :key="u.id">
-            <tr v-if="currentUser && (currentUser.username === 'admin' || currentUser.id === u.id)">
+            <tr v-if="displayCurrentUser && (displayCurrentUser.username === 'admin' || displayCurrentUser.id === u.id)">
               <td>{{ u.username }}</td>
-              <td>{{ u.fullName }}</td>
-              <td>{{ u.email }}</td>
+              <td>{{ u.email || 'N/A' }}</td>
+              <td>{{ u.username === 'admin' ? 'Admin' : 'User' }}</td>
               <td>
-                <button
-                  class="pa-3"
-                  v-if="
-                    currentUser && (currentUser.id === u.id || currentUser.username === 'admin')
-                  "
-                  @click="startEdit(u)"
+                <a href="#" @click.prevent="getReport(u.id)" class="report-link">View Report</a>
+              </td>
+              <td>
+                <span class="icon" @click="startEdit(u)" title="Edit">✏️</span>
+              </td>
+              <td>
+                <span
+                  v-if="u.username !== 'admin'"
+                  class="icon"
+                  @click="confirmDelete(u)"
+                  title="Delete"
                 >
-                  Edit
-                </button>
-                <button
-                  class="pa-3"
-                  v-if="
-                    u.username !== 'admin' &&
-                    currentUser &&
-                    (currentUser.id === u.id || currentUser.username === 'admin')
-                  "
-                  @click="onDelete(u.id)"
-                >
-                  Delete
-                </button>
-                <button
-                  class="pa-3"
-                  v-if="
-                    currentUser && (currentUser.id === u.id || currentUser.username === 'admin')
-                  "
-                  @click="getReport(u.id)"
-                >
-                  Get Report
-                </button>
+                  🗑️
+                </span>
               </td>
             </tr>
           </template>
-          <tr v-if="usersList.length === 0">
-            <td colspan="4">No users yet.</td>
+          <tr v-if="usersList.length === 0 && !loadingUsers">
+            <td colspan="6" style="text-align: center; padding: 20px; color: #666;">
+              No users yet.
+            </td>
           </tr>
         </tbody>
       </table>
 
-      <div v-if="editing" class="edit-form">
-        <h3>Edit</h3>
-        <label>Username</label>
-        <input v-model="editing.username" />
-        <label>Full name</label>
-        <input v-model="editing.fullName" />
-        <label>Email</label>
-        <input v-model="editing.email" />
-        <div class="actions">
-          <button @click="saveEdit">Save</button>
-          <button @click="cancelEdit">Cancel</button>
+      <!-- Edit User Modal -->
+      <div v-if="editDialog" class="modal-overlay" @click="cancelEdit">
+        <div class="modal-content" @click.stop>
+          <h3>Edit User</h3>
+          <div v-if="editing" class="edit-form">
+            <div class="form-row">
+              <label>Name:</label>
+              <input v-model="editing.fullName" />
+            </div>
+            <div class="form-row">
+              <label>Email:</label>
+              <input v-model="editing.email" />
+            </div>
+            <div class="form-row">
+              <label>Password:</label>
+              <input type="password" placeholder="Leave blank to keep current" />
+            </div>
+            <div class="modal-actions">
+              <button @click="cancelEdit" class="cancel-btn">Cancel</button>
+              <button @click="saveEdit" class="save-btn">Save Changes</button>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- Delete Confirmation Modal -->
+      <div v-if="deleteDialog" class="modal-overlay" @click="cancelDelete">
+        <div class="modal-content delete-modal" @click.stop>
+          <p class="delete-question">
+            Are you sure you want to delete user {{ userToDelete?.username }}?
+          </p>
+          <div class="modal-actions">
+            <button @click="onDelete" class="delete-btn">Delete User</button>
+            <button @click="cancelDelete" class="cancel-btn">Cancel</button>
+          </div>
         </div>
       </div>
 
@@ -323,7 +374,7 @@ function closeAllReport() {
         </v-card>
       </v-dialog>
 
-      <!-- All Users Report Dialog -->
+      <!-- All Users Report Dialog (keeping for backward compatibility) -->
       <v-dialog v-model="allReportDialog" max-width="900">
         <v-card>
           <v-card-title>All Users Reports</v-card-title>
@@ -419,64 +470,219 @@ function closeAllReport() {
           </v-card-actions>
         </v-card>
       </v-dialog>
-    </section>
+    </div>
   </div>
 </template>
 
 <style scoped>
-.page {
-  display: block;
-  padding: 24px 0;
-}
-.users-wrap {
-  width: 900px;
-  max-width: 95%;
-  background: var(--color-card-bg);
-  color: var(--color-card-text);
+.users-page {
   padding: 20px;
-  border-radius: 8px;
-  box-shadow: 0 6px 18px rgba(0, 0, 0, 0.06);
-  margin: 1.5rem auto;
+  max-width: 1200px;
+  margin: 0 auto;
 }
+
+.users-content {
+  background: white;
+  padding: 30px;
+  border-radius: 8px;
+  box-shadow: 0 2px 8px rgba(0, 0, 0, 0.1);
+}
+
+.welcome {
+  font-size: 24px;
+  font-weight: 600;
+  color: #2c3e50;
+  margin-bottom: 20px;
+  border-left: 4px solid #3498db;
+  padding-left: 15px;
+}
+
+.admin-actions {
+  margin-bottom: 20px;
+}
+
+.report-link-btn {
+  display: inline-block;
+  padding: 10px 20px;
+  background: #9b59b6;
+  border: none;
+  border-radius: 4px;
+  color: white;
+  text-decoration: none;
+  font-size: 14px;
+  font-weight: 500;
+  transition: background 0.2s;
+}
+
+.report-link-btn:hover {
+  background: #8e44ad;
+}
+
 .users-table {
   width: 100%;
   border-collapse: collapse;
 }
-.users-table th,
-.users-table td {
-  padding: 8px;
-  border-bottom: 1px solid var(--color-border);
+
+.users-table th {
   text-align: left;
+  padding: 12px;
+  border-bottom: 2px solid #3498db;
+  font-weight: 600;
+  color: #2c3e50;
+  background: #ecf0f1;
 }
+
+.users-table td {
+  padding: 12px;
+  border-bottom: 1px solid #eee;
+  color: #666;
+  font-size: 14px;
+}
+
+.users-table tbody tr:hover {
+  background: #f9f9f9;
+}
+
+.report-link {
+  color: #333;
+  text-decoration: underline;
+  cursor: pointer;
+}
+
+.report-link:hover {
+  color: #666;
+}
+
+.icon {
+  cursor: pointer;
+  font-size: 16px;
+  display: inline-block;
+}
+
+.icon:hover {
+  opacity: 0.7;
+}
+
+.modal-overlay {
+  position: fixed;
+  top: 0;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  background: rgba(0, 0, 0, 0.5);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  z-index: 1000;
+}
+
+.modal-content {
+  background: white;
+  padding: 30px;
+  border-radius: 4px;
+  max-width: 500px;
+  width: 90%;
+}
+
+.modal-content h3 {
+  margin-bottom: 20px;
+  font-size: 18px;
+  color: #333;
+}
+
 .edit-form {
-  margin-top: 12px;
   display: flex;
   flex-direction: column;
-  gap: 8px;
+  gap: 16px;
 }
-.edit-form input {
-  padding: 8px 12px;
+
+.form-row {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+
+.form-row label {
+  min-width: 80px;
+  font-size: 14px;
+  color: #333;
+}
+
+.form-row input {
+  flex: 1;
+  padding: 8px 10px;
   border: 1px solid #ccc;
   border-radius: 4px;
   font-size: 14px;
 }
-.edit-form input:focus {
-  outline: none;
-  border-color: #3b82f6;
-  box-shadow: 0 0 0 3px rgba(59, 130, 246, 0.1);
-}
-.actions {
+
+.modal-actions {
   display: flex;
-  gap: 8px;
+  gap: 12px;
+  justify-content: flex-end;
+  margin-top: 20px;
 }
+
+.save-btn,
+.cancel-btn,
+.delete-btn {
+  padding: 8px 16px;
+  border: 1px solid #ccc;
+  border-radius: 4px;
+  cursor: pointer;
+  font-size: 14px;
+}
+
+.save-btn {
+  background: #27ae60;
+  color: white;
+  border: none;
+}
+
+.save-btn:hover {
+  background: #229954;
+}
+
+.cancel-btn {
+  background: #95a5a6;
+  color: white;
+  border: none;
+}
+
+.cancel-btn:hover {
+  background: #7f8c8d;
+}
+
+.delete-btn {
+  background: #e74c3c;
+  color: white;
+  border: none;
+}
+
+.delete-btn:hover {
+  background: #c0392b;
+}
+
+.delete-modal {
+  text-align: center;
+}
+
+.delete-question {
+  font-size: 16px;
+  color: #333;
+  margin-bottom: 20px;
+}
+
 .income-amount {
   color: #29a431;
   font-weight: 600;
 }
+
 .expense-amount {
   color: #b71c1c;
   font-weight: 600;
 }
+
 .total-zero {
   color: #000;
   font-weight: 700;

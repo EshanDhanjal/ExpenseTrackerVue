@@ -1,12 +1,31 @@
 <script setup lang="ts">
-import { useUsers } from '../stores/useUsers'
+import { useAuth } from '../stores/useAuth'
+import { useExpenses } from '../stores/useExpenses'
 import { computed, ref, watch } from 'vue'
+import { useRouter } from 'vue-router'
 
-const { users, currentUser, updateUser } = useUsers()
+const { currentUser, logout, token } = useAuth()
+const { expenses: remoteExpenses, addExpense: addExpenseRemote, deleteExpense: deleteExpenseRemote, loading: expensesLoading, error: expensesError } = useExpenses()
+const router = useRouter()
 
-const newCategory = ref('')
+// Use remote expenses when available, fallback to empty array
+const expenses = computed(() => {
+  if (remoteExpenses.value.length > 0) {
+    return remoteExpenses.value.map(e => ({
+      id: e.id,
+      category: e.category,
+      cost: e.amount,
+      description: e.description ?? undefined,
+      date: e.date
+    }))
+  }
+  return []
+})
+
+const newName = ref('')
+const transactionType = ref<'Income' | 'Expense'>('Expense')
 const newCost = ref<number | null>(null)
-const newDescription = ref('')
+const newCategory = ref('')
 const newDate = ref('')
 const currentFilter = ref('All')
 const filterFrom = ref('')
@@ -56,13 +75,10 @@ watch(currentFilter, (val) => {
   }
 })
 const categories = [
-  { title: 'Income' },
   { title: 'Food' },
-  { title: 'Transportation' },
-  { title: 'Utilities' },
+  { title: 'Rent' },
   { title: 'Entertainment' },
-  { title: 'Healthcare' },
-  { title: 'Other Expense' },
+  { title: 'Other' },
 ]
 const filters = [
   { title: 'Today' },
@@ -71,7 +87,6 @@ const filters = [
   { title: 'This Year' },
   { title: 'All' },
 ]
-const expenses = computed(() => currentUser.value?.expenses ?? [])
 
 function parseYMD(dateStr?: string) {
   if (!dateStr) return null
@@ -158,14 +173,10 @@ const editDialog = ref(false)
 const addError = ref<string | null>(null)
 
 function openEdit(idx: number) {
-  // idx refers to position in filteredExpenses; map back to the user's expense array by id/identity
   const list = filteredExpenses.value
   const item = list[idx]
-  if (!item || !currentUser.value || !Array.isArray(currentUser.value.expenses)) return
-  // find the index in the user's actual expenses array by id
-  const realIdx = currentUser.value.expenses.findIndex((e: any) => e.id === (item as any).id)
-  if (realIdx < 0) return
-  editingIndex.value = realIdx
+  if (!item) return
+  editingIndex.value = idx
   editingItem.value = {
     category: item.category,
     cost: Number(item.cost),
@@ -176,26 +187,9 @@ function openEdit(idx: number) {
 }
 
 function saveEdit() {
-  if (editingIndex.value === null || !editingItem.value || !currentUser.value) return
-  if (editingItem.value.cost <= 0) {
-    alert('Cost must be a valid positive number.')
-    return
-  }
-  const idx = editingIndex.value
-  if (!Array.isArray(currentUser.value.expenses)) currentUser.value.expenses = []
-  // preserve id
-  const existing = currentUser.value.expenses[idx] as any
-  currentUser.value.expenses[idx] = {
-    id: existing?.id || Date.now().toString(),
-    ...editingItem.value,
-  }
-  // Re-sort after edit in case the date changed
-  currentUser.value.expenses.sort((a: any, b: any) => {
-    const ta = parseYMD(a?.date)?.getTime() ?? 0
-    const tb = parseYMD(b?.date)?.getTime() ?? 0
-    return tb - ta
-  })
-  if (typeof updateUser === 'function') updateUser(currentUser.value)
+  // Edit functionality disabled - backend doesn't support updates yet
+  // This would require a PUT/PATCH endpoint
+  alert('Edit functionality requires backend support. Please delete and re-add the expense.')
   editDialog.value = false
   editingIndex.value = null
   editingItem.value = null
@@ -207,247 +201,481 @@ function cancelEdit() {
   editingItem.value = null
 }
 
-function addExpense() {
-  console.log('[ExpenseView] addExpense called', {
-    newCategory: newCategory.value,
-    newCost: newCost.value,
-    newDescription: newDescription.value,
-    newDate: newDate.value,
-    currentUser: currentUser.value && {
-      id: currentUser.value.id,
-      username: currentUser.value.username,
-    },
-  })
+async function addExpense() {
   addError.value = null
   if (!currentUser.value) {
     addError.value = 'No user is currently logged in.'
-    console.warn('[ExpenseView] cannot add expense: no currentUser')
     return
   }
-  const category = (newCategory.value || '').trim()
-  const cost = Number(newCost.value)
-  const description = (newDescription.value || '').trim()
+  const name = (newName.value || '').trim()
+  const category = transactionType.value === 'Income' ? 'Income' : ((newCategory.value || '').trim())
+  const amount = Number(newCost.value)
   const date = newDate.value || new Date().toISOString().slice(0, 10)
-  if (!category) {
+  
+  if (!name) {
+    addError.value = 'Please enter a name.'
+    return
+  }
+  if (transactionType.value === 'Expense' && !category) {
     addError.value = 'Please choose a category.'
     return
   }
-  if (isNaN(cost) || cost <= 0) {
+  if (isNaN(amount) || amount <= 0) {
     addError.value = 'Please enter a valid positive amount.'
     return
   }
 
-  // Initialize expenses array if needed
-  if (!Array.isArray(currentUser.value.expenses)) {
-    currentUser.value.expenses = []
-  }
-
-  // Create expense with unique id
-  const id = Date.now().toString() + Math.random().toString(36).slice(2, 9)
-  currentUser.value.expenses.push({ id, category, cost, description, date })
-  // Keep expenses sorted by date (newest first) after adding
-  currentUser.value.expenses.sort((a: any, b: any) => {
-    const ta = parseYMD(a?.date)?.getTime() ?? 0
-    const tb = parseYMD(b?.date)?.getTime() ?? 0
-    return tb - ta
+  // Use backend API
+  const created = await addExpenseRemote({
+    userId: currentUser.value.id,
+    category,
+    amount,
+    description: name,
+    date
   })
-
-  // Persist via store
-  const updated = updateUser(currentUser.value)
-  if (!updated) {
-    // Fallback: save directly to localStorage
-    try {
-      const allUsers = users.value
-      const idx = allUsers.findIndex((u) => u.id === currentUser.value!.id)
-      if (idx >= 0) {
-        allUsers[idx] = currentUser.value
-        localStorage.setItem('vue-demo-users', JSON.stringify(allUsers))
-        console.log('[ExpenseView] fallback save succeeded')
-      } else {
-        addError.value = 'Failed to save expense (user not found in store).'
-      }
-    } catch (err) {
-      addError.value = 'Failed to save expense to localStorage.'
-      console.error(err)
-    }
+  
+  if (!created) {
+    addError.value = expensesError.value || 'Failed to add expense.'
+    return
   }
 
   // Clear form
-  newCategory.value = ''
+  newName.value = ''
   newCost.value = null
-  newDescription.value = ''
+  newCategory.value = ''
   newDate.value = ''
+  transactionType.value = 'Expense'
 }
 
-function deleteExpense(indexOrId: number | string) {
-  if (!currentUser.value || !Array.isArray(currentUser.value.expenses)) return
-  if (typeof indexOrId === 'number') {
-    // index into filteredExpenses -> map to real array by id
-    const item = filteredExpenses.value[indexOrId]
-    if (!item) return
-    const idx = currentUser.value.expenses.findIndex((e: any) => e.id === item.id)
-    if (idx >= 0) currentUser.value.expenses.splice(idx, 1)
-  } else {
-    const idx = currentUser.value.expenses.findIndex((e: any) => e.id === indexOrId)
-    if (idx >= 0) currentUser.value.expenses.splice(idx, 1)
+async function deleteExpense(indexOrId: number | string) {
+  if (!currentUser.value) return
+  // If remote expenses loaded, attempt remote delete
+  if (remoteExpenses.value.length > 0) {
+    const id = typeof indexOrId === 'number' ? filteredExpenses.value[indexOrId]?.id : indexOrId
+    if (!id) return
+    const ok = await deleteExpenseRemote(id as string | number)
+    if (!ok) {
+      addError.value = expensesError.value || 'Failed to delete expense.'
+    }
+    return
   }
-
-  // Persist via store if available
-  if (typeof updateUser === 'function') {
-    updateUser(currentUser.value)
-  }
+  // No local mode anymore - backend is required
 }
 </script>
 
 <template>
-  <v-card class="pa-4">
-    <v-card-title>Expenses for {{ currentUser?.username }}</v-card-title>
-    <h2>Add New Expense</h2>
-    <v-form
-      class="expense-form"
-      @submit.prevent="addExpense"
-      style="display: flex; gap: 0.5rem; align-items: center; margin: 0.5rem 0; flex-wrap: wrap"
-    >
-      <v-select
-        v-model="newCategory"
-        :items="categories"
-        item-title="title"
-        item-value="title"
-        label="Category"
-        dense
-        style="min-width: 160px"
-      ></v-select>
-      <input v-model.number="newCost" type="number" placeholder="Amount" />
-      <v-text-field v-model="newDescription" placeholder="Description" />
-      <v-text-field v-model="newDate" type="date" label="Date" dense style="min-width: 160px" />
-      <v-btn type="submit" color="green">Add Expense</v-btn>
-    </v-form>
-    <div v-if="addError" style="color: #b71c1c; margin-bottom: 0.5rem">{{ addError }}</div>
+  <div class="expense-page">
+    <div class="expense-content">
+      <h2>Add Record</h2>
+      <form class="add-record-form" @submit.prevent="addExpense">
+        <div class="form-row">
+          <label>Name:</label>
+          <input v-model="newName" type="text" placeholder="Enter name" required />
+        </div>
 
-    <!-- Edit dialog -->
-    <v-dialog v-model="editDialog" max-width="500">
-      <v-card>
-        <v-card-title>Edit Expense</v-card-title>
-        <v-card-text>
-          <div v-if="editingItem">
-            <v-select
-              v-model="editingItem.category"
-              :items="categories"
-              item-title="title"
-              item-value="title"
-              label="Category"
-              dense
-            ></v-select>
-            <v-text-field
-              v-model.number="editingItem.cost"
-              type="number"
-              label="Amount"
-              dense
-            ></v-text-field>
-            <v-text-field
-              v-model="editingItem.description"
-              label="Description"
-              dense
-            ></v-text-field>
-            <v-text-field v-model="editingItem.date" type="date" label="Date" dense></v-text-field>
+        <div class="form-row">
+          <label>Type:</label>
+          <div class="radio-group">
+            <label class="radio-label">
+              <input
+                type="radio"
+                v-model="transactionType"
+                value="Income"
+                name="transactionType"
+              />
+              Income
+            </label>
+            <label class="radio-label">
+              <input
+                type="radio"
+                v-model="transactionType"
+                value="Expense"
+                name="transactionType"
+              />
+              Expense
+            </label>
           </div>
-        </v-card-text>
-        <v-card-actions>
-          <v-spacer />
-          <v-btn text @click="cancelEdit">Cancel</v-btn>
-          <v-btn color="primary" @click="saveEdit">Save</v-btn>
-        </v-card-actions>
-      </v-card>
-    </v-dialog>
-    <h2>Filters</h2>
-    <v-row style="align-items: center; gap: 8px; margin-bottom: 8px; margin-top: 10px">
-      <v-select
-        v-model="currentFilter"
-        :items="filters"
-        item-title="title"
-        item-value="title"
-        label="Filter"
-        dense
-        style="min-width: 160px; max-width: 200px"
-      ></v-select>
-      <v-text-field v-model="filterFrom" type="date" label="From" dense style="min-width: 160px" />
-      <v-text-field v-model="filterTo" type="date" label="To" dense style="min-width: 160px" />
-    </v-row>
-    <h2>Expense List</h2>
-    <table class="expenses-table" style="width: 100%; border-collapse: collapse">
-      <thead>
-        <tr>
-          <th style="text-align: left; padding: 0.5rem; border-bottom: 1px solid #ddd">Category</th>
-          <th style="text-align: left; padding: 0.5rem; border-bottom: 1px solid #ddd">Amount</th>
-          <th style="text-align: left; padding: 0.5rem; border-bottom: 1px solid #ddd">
-            Description
-          </th>
-          <th style="text-align: left; padding: 0.5rem; border-bottom: 1px solid #ddd">Date</th>
-          <th style="text-align: left; padding: 0.5rem; border-bottom: 1px solid #ddd">Options</th>
-        </tr>
-      </thead>
-      <tbody>
-        <tr v-for="(item, idx) in filteredExpenses" :key="idx">
-          <td style="padding: 0.5rem; border-bottom: 1px solid #f0f0f0">{{ item.category }}</td>
-          <td style="padding: 0.5rem; border-bottom: 1px solid #f0f0f0">
-            <span :class="item.category === 'Income' ? 'income-amount' : 'expense-amount'">
-              {{ item.category === 'Income' ? '▲ +' : '▼ -'
-              }}{{ moneyFmt.format(Number(item.cost) || 0) }}
-            </span>
-          </td>
-          <td style="padding: 0.5rem; border-bottom: 1px solid #f0f0f0">{{ item.description }}</td>
-          <td style="padding: 0.5rem; border-bottom: 1px solid #f0f0f0">{{ item.date }}</td>
-          <td style="padding: 0.5rem; border-bottom: 1px solid #f0f0f0">
-            <v-btn
-              icon
-              color="red"
-              @click="deleteExpense(idx)"
-              aria-label="Delete expense"
-              title="Delete expense"
-            >
-              <v-icon>mdi-trash-can</v-icon>
-            </v-btn>
-            <v-btn
-              icon
-              color="primary"
-              @click="openEdit(idx)"
-              aria-label="Edit expense"
-              title="Edit expense"
-            >
-              <v-icon>mdi-pen</v-icon>
-            </v-btn>
-          </td>
-        </tr>
+        </div>
 
-        <tr>
-          <td style="padding: 0.5rem"><strong>Total</strong></td>
-          <td style="padding: 0.5rem">
-            <strong
-              ><span
-                :class="
-                  totalCost > 0 ? 'income-amount' : totalCost < 0 ? 'expense-amount' : 'total-zero'
-                "
-                >{{ (totalCost >= 0 ? '' : '-') + moneyFmt.format(Math.abs(totalCost)) }}</span
-              ></strong
-            >
-          </td>
-          <td></td>
-          <td></td>
-        </tr>
-      </tbody>
-    </table>
-  </v-card>
+        <div class="form-row">
+          <label>Amount:</label>
+          <div class="amount-input">
+            <span class="dollar-sign">$</span>
+            <input
+              v-model.number="newCost"
+              type="number"
+              step="0.01"
+              placeholder="0.00"
+              required
+            />
+          </div>
+        </div>
+
+        <div class="form-row" v-if="transactionType === 'Expense'">
+          <label>Category:</label>
+          <select v-model="newCategory" required>
+            <option value="">Select category</option>
+            <option v-for="cat in categories" :key="cat.title" :value="cat.title">
+              {{ cat.title }}
+            </option>
+          </select>
+        </div>
+
+        <div class="form-row">
+          <label>Date:</label>
+          <input v-model="newDate" type="date" />
+        </div>
+
+        <button type="submit" class="save-btn" :disabled="expensesLoading">Save</button>
+      </form>
+      <div v-if="addError" class="error-message">{{ addError }}</div>
+      <div v-if="expensesError" class="error-message">{{ expensesError }}</div>
+      <div v-if="expensesLoading" class="loading-message">Loading expenses...</div>
+
+      <!-- Edit dialog -->
+      <div v-if="editDialog" class="modal-overlay" @click="cancelEdit">
+        <div class="modal-content" @click.stop>
+          <h3>Edit Expense</h3>
+          <div v-if="editingItem" class="edit-form">
+            <div class="form-row">
+              <label>Category:</label>
+              <select v-model="editingItem.category">
+                <option value="Income">Income</option>
+                <option v-for="cat in categories" :key="cat.title" :value="cat.title">
+                  {{ cat.title }}
+                </option>
+              </select>
+            </div>
+            <div class="form-row">
+              <label>Amount:</label>
+              <input v-model.number="editingItem.cost" type="number" step="0.01" />
+            </div>
+            <div class="form-row">
+              <label>Description:</label>
+              <input v-model="editingItem.description" type="text" />
+            </div>
+            <div class="form-row">
+              <label>Date:</label>
+              <input v-model="editingItem.date" type="date" />
+            </div>
+            <div class="modal-actions">
+              <button @click="cancelEdit" class="cancel-btn">Cancel</button>
+              <button @click="saveEdit" class="save-btn">Save</button>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <h2 style="margin-top: 30px">Filters</h2>
+      <div class="filters">
+        <select v-model="currentFilter" class="filter-select">
+          <option v-for="filter in filters" :key="filter.title" :value="filter.title">
+            {{ filter.title }}
+          </option>
+        </select>
+        <input v-model="filterFrom" type="date" class="date-input" placeholder="From" />
+        <input v-model="filterTo" type="date" class="date-input" placeholder="To" />
+      </div>
+
+      <h2 style="margin-top: 30px">Expense List <span v-if="expensesLoading" style="font-size:0.8em;">(Loading...)</span></h2>
+      <table class="expenses-table">
+        <thead>
+          <tr>
+            <th>Date</th>
+            <th>Category</th>
+            <th>Amount</th>
+            <th>Type</th>
+            <th></th>
+          </tr>
+        </thead>
+        <tbody>
+          <tr v-for="(item, idx) in filteredExpenses" :key="idx">
+            <td>{{ item.date || 'N/A' }}</td>
+            <td>{{ item.category }}</td>
+            <td>
+              <span :class="item.category === 'Income' ? 'income-amount' : 'expense-amount'">
+                {{ moneyFmt.format(Number(item.cost) || 0) }}
+              </span>
+            </td>
+            <td>{{ item.category === 'Income' ? 'Income' : 'Expense' }}</td>
+            <td class="action-icons">
+              <span class="icon" @click="openEdit(idx)" title="Edit">✏️</span>
+              <span class="icon" @click="deleteExpense(idx)" title="Delete">🗑️</span>
+            </td>
+          </tr>
+          <tr v-if="filteredExpenses.length === 0">
+            <td colspan="5" style="text-align: center; padding: 20px; color: #666;">
+              No expenses found.
+            </td>
+          </tr>
+          <tr v-if="filteredExpenses.length > 0">
+            <td><strong>Total</strong></td>
+            <td></td>
+            <td>
+              <strong>
+                <span
+                  :class="
+                    totalCost > 0 ? 'income-amount' : totalCost < 0 ? 'expense-amount' : 'total-zero'
+                  "
+                >
+                  {{ (totalCost >= 0 ? '' : '-') + moneyFmt.format(Math.abs(totalCost)) }}
+                </span>
+              </strong>
+            </td>
+            <td></td>
+            <td></td>
+          </tr>
+        </tbody>
+      </table>
+    </div>
+  </div>
 </template>
 
 <style scoped>
+.expense-page {
+  padding: 20px;
+  max-width: 1200px;
+  margin: 0 auto;
+}
+
+.expense-content {
+  background: white;
+  padding: 30px;
+  border-radius: 8px;
+  box-shadow: 0 2px 8px rgba(0, 0, 0, 0.1);
+}
+
+h2 {
+  font-size: 20px;
+  font-weight: 600;
+  color: #2c3e50;
+  margin-bottom: 20px;
+  border-left: 4px solid #3498db;
+  padding-left: 15px;
+}
+
+.add-record-form {
+  border: 2px solid #3498db;
+  border-radius: 8px;
+  padding: 20px;
+  max-width: 500px;
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+  background: #f8f9fa;
+}
+
+.form-row {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+
+.form-row label {
+  min-width: 80px;
+  font-size: 14px;
+  color: #333;
+}
+
+.form-row input[type="text"],
+.form-row input[type="number"],
+.form-row input[type="date"],
+.form-row select {
+  flex: 1;
+  padding: 8px 10px;
+  border: 1px solid #ccc;
+  border-radius: 4px;
+  font-size: 14px;
+  transition: border-color 0.2s;
+}
+
+.form-row input:focus,
+.form-row select:focus {
+  outline: none;
+  border-color: #3498db;
+  box-shadow: 0 0 0 2px rgba(52, 152, 219, 0.2);
+}
+
+.radio-group {
+  display: flex;
+  gap: 20px;
+}
+
+.radio-label {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  cursor: pointer;
+  min-width: auto;
+}
+
+.radio-label input[type="radio"] {
+  width: auto;
+  flex: none;
+}
+
+.amount-input {
+  display: flex;
+  align-items: center;
+  flex: 1;
+}
+
+.dollar-sign {
+  padding: 8px 4px 8px 10px;
+  border: 1px solid #ccc;
+  border-right: none;
+  border-radius: 4px 0 0 4px;
+  background: #f9f9f9;
+}
+
+.amount-input input {
+  border-left: none;
+  border-radius: 0 4px 4px 0;
+}
+
+.save-btn {
+  padding: 10px 20px;
+  background: #27ae60;
+  border: none;
+  border-radius: 4px;
+  cursor: pointer;
+  font-size: 14px;
+  color: white;
+  font-weight: 500;
+  align-self: center;
+  margin-top: 10px;
+  transition: background 0.2s;
+}
+
+.save-btn:hover {
+  background: #229954;
+}
+
+.error-message {
+  color: #b71c1c;
+  margin-top: 10px;
+  font-size: 14px;
+}
+
+.filters {
+  display: flex;
+  gap: 12px;
+  margin-bottom: 20px;
+  flex-wrap: wrap;
+}
+
+.filter-select,
+.date-input {
+  padding: 8px 10px;
+  border: 1px solid #ccc;
+  border-radius: 4px;
+  font-size: 14px;
+}
+
+.expenses-table {
+  width: 100%;
+  border-collapse: collapse;
+  margin-top: 20px;
+}
+
+.expenses-table th {
+  text-align: left;
+  padding: 12px;
+  border-bottom: 2px solid #3498db;
+  font-weight: 600;
+  color: #2c3e50;
+  background: #ecf0f1;
+}
+
+.expenses-table td {
+  padding: 12px;
+  border-bottom: 1px solid #eee;
+  color: #666;
+}
+
+.expenses-table tbody tr:hover {
+  background: #f9f9f9;
+}
+
+.action-icons {
+  display: flex;
+  gap: 10px;
+}
+
+.icon {
+  cursor: pointer;
+  font-size: 16px;
+}
+
+.icon:hover {
+  opacity: 0.7;
+}
+
+.modal-overlay {
+  position: fixed;
+  top: 0;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  background: rgba(0, 0, 0, 0.5);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  z-index: 1000;
+}
+
+.modal-content {
+  background: white;
+  padding: 30px;
+  border-radius: 4px;
+  max-width: 500px;
+  width: 90%;
+}
+
+.modal-content h3 {
+  margin-bottom: 20px;
+  font-size: 18px;
+  color: #333;
+}
+
+.edit-form {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+}
+
+.modal-actions {
+  display: flex;
+  gap: 12px;
+  justify-content: flex-end;
+  margin-top: 10px;
+}
+
+.cancel-btn {
+  padding: 8px 16px;
+  background: #95a5a6;
+  border: none;
+  border-radius: 4px;
+  cursor: pointer;
+  font-size: 14px;
+  color: white;
+  transition: background 0.2s;
+}
+
+.cancel-btn:hover {
+  background: #7f8c8d;
+}
+
 .income-amount {
-  color: #29a431; /* green */
+  color: #29a431;
   font-weight: 600;
 }
+
 .expense-amount {
-  color: #b71c1c; /* red */
+  color: #b71c1c;
   font-weight: 600;
 }
+
 .total-zero {
   color: #000;
   font-weight: 700;
