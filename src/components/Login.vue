@@ -1,46 +1,43 @@
-<!-- eslint-disable vue/multi-word-component-names -->
 <template>
   <div class="login-page">
-    <form class="login-card" @submit.prevent="onSubmit">
-      <h2>Sign in</h2>
-
-      <label for="username">Username</label>
-      <input
-        id="username"
-        v-model="username"
-        type="text"
-        placeholder="Enter your username"
-        autocomplete="username"
-      />
-      <div v-if="errors.username" class="error">{{ errors.username }}</div>
-
-      <label for="password">Password</label>
-      <div class="password-row">
-        <input
-          id="password"
-          v-model="password"
-          :type="showPassword ? 'text' : 'password'"
-          placeholder="Enter your password"
-          autocomplete="current-password"
-        />
-        <button type="button" class="toggle" @click="showPassword = !showPassword">
-          {{ showPassword ? 'Hide' : 'Show' }}
-        </button>
+    <div class="login-container">
+      <div class="login-left">
+        <div class="text-block">Welcome to Project Foxtrot</div>
       </div>
-      <div v-if="errors.password" class="error">{{ errors.password }}</div>
+      <div class="login-right">
+        <form class="login-card" @submit.prevent="onSubmit">
+          <label for="email">Email:</label>
+          <input
+            id="email"
+            v-model="username"
+            type="text"
+            placeholder="Enter your email"
+            autocomplete="username"
+          />
+          <div v-if="errors.username" class="error">{{ errors.username }}</div>
 
-      <div class="actions">
-        <button type="submit" class="primary">Log in</button>
-        <button type="button" class="secondary" @click="openRegister">Create account</button>
+          <label for="password">Password:</label>
+          <input
+            id="password"
+            v-model="password"
+            :type="showPassword ? 'text' : 'password'"
+            placeholder="Enter your password"
+            autocomplete="current-password"
+          />
+          <div v-if="errors.password" class="error">{{ errors.password }}</div>
+
+          <button type="submit" class="login-btn">Log In</button>
+          <button type="button" class="register-btn" @click="openRegister">Create Account</button>
+
+          <div v-if="submitError" class="submit-error">{{ submitError }}</div>
+        </form>
       </div>
-
-      <div v-if="submitError" class="submit-error">{{ submitError }}</div>
-    </form>
+    </div>
   </div>
 </template>
 
 <script setup lang="ts">
-import { ref, reactive, onMounted } from 'vue'
+import { ref, reactive } from 'vue'
 const emit = defineEmits<{
   (e: 'login', payload: { username: string; password: string }): void
   (e: 'open-register', payload: { username: string; password: string }): void
@@ -71,7 +68,6 @@ function onSubmit() {
 }
 
 function openRegister() {
-  // Do NOT require username/password to open register; pass what the user has typed (can be empty)
   errors.username = undefined
   errors.password = undefined
   submitError.value = ''
@@ -81,87 +77,127 @@ function openRegister() {
     submitError.value = 'Failed to open registration.'
   }
 }
-
-onMounted(() => {
-  const el = document.getElementById('username') as HTMLInputElement | null
-  el?.focus()
-})
 </script>
 
 <style scoped>
 .login-page {
   display: block;
-  padding: 24px 0;
+  padding: 40px 20px;
+  min-height: calc(100vh - 100px);
 }
-.login-card {
-  width: 320px;
-  max-width: 100%;
-  margin: 1.5rem auto; /* center horizontally and add top spacing */
-  background: var(--color-card-bg);
-  color: var(--color-card-text);
-  border-radius: 8px;
-  padding: 20px;
-  box-shadow: 0 6px 18px rgba(0, 0, 0, 0.06);
+
+.login-container {
   display: flex;
-  flex-direction: column;
-  gap: 8px;
-}
-.login-card h2 {
-  margin: 0 0 8px 0;
-  text-align: center;
-}
-label {
-  font-size: 0.9rem;
-}
-.login-card input {
-  padding: 8px 10px;
-  border-radius: 6px;
-  border: 1px solid var(--color-border);
-  outline: none;
-  color: var(--color-card-text);
-  background: var(--color-card-bg-soft);
-}
-.password-row {
-  display: flex;
-  gap: 8px;
+  max-width: 1000px;
+  margin: 0 auto;
+  gap: 40px;
   align-items: center;
 }
-.password-row .toggle {
-  padding: 8px 10px;
-  border-radius: 6px;
-  border: 1px solid var(--color-border);
-  background: var(--color-card-bg-soft);
-  cursor: pointer;
-}
-.actions {
+
+.login-left {
+  flex: 2;
+  min-height: 400px;
   display: flex;
+  align-items: center;
   justify-content: center;
-  margin-top: 8px;
-  gap: 8px;
+  background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+  border-radius: 8px;
+  color: white;
 }
-.primary {
-  background: var(--color-accent);
-  color: var(--color-card-text);
-  padding: 8px 14px;
+
+.text-block {
+  color: white;
+  font-size: 18px;
+  font-weight: 500;
+  text-align: center;
+}
+
+.login-right {
+  flex: 1;
+}
+
+.login-card {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+  padding: 20px;
+}
+
+.login-card label {
+  font-size: 14px;
+  color: #333;
+  font-weight: 500;
+}
+
+.login-card input {
+  padding: 10px;
+  border: 1px solid #ccc;
+  border-radius: 4px;
+  font-size: 14px;
+  width: 100%;
+  box-sizing: border-box;
+}
+
+.login-card input:focus {
+  outline: none;
+  border-color: #3498db;
+  box-shadow: 0 0 0 2px rgba(52, 152, 219, 0.2);
+}
+
+.login-btn {
+  padding: 10px 20px;
+  background: #3498db;
   border: none;
-  border-radius: 6px;
+  border-radius: 4px;
   cursor: pointer;
+  font-size: 14px;
+  color: white;
+  font-weight: 500;
+  margin-top: 8px;
+  transition: background 0.2s;
 }
-.secondary {
-  background: var(--color-card-bg-soft);
-  color: var(--color-card-text);
-  padding: 8px 14px;
-  border: 1px solid var(--color-border);
-  border-radius: 6px;
+
+.login-btn:hover {
+  background: #2980b9;
+}
+
+.register-btn {
+  padding: 10px 20px;
+  background: #95a5a6;
+  border: none;
+  border-radius: 4px;
   cursor: pointer;
+  font-size: 14px;
+  color: white;
+  font-weight: 500;
+  margin-top: 8px;
+  transition: background 0.2s;
+  width: 100%;
 }
+
+.register-btn:hover {
+  background: #7f8c8d;
+}
+
 .error {
   color: #b91c1c;
   font-size: 0.85rem;
 }
+
 .submit-error {
   margin-top: 8px;
   color: #b91c1c;
   text-align: center;
+  font-size: 0.85rem;
+}
+
+@media (max-width: 768px) {
+  .login-container {
+    flex-direction: column;
+  }
+  
+  .login-left {
+    min-height: 200px;
+  }
 }
 </style>

@@ -4,20 +4,34 @@ import { useExpenses } from '../stores/useExpenses'
 import { computed, ref, watch } from 'vue'
 import { useRouter } from 'vue-router'
 
-type UIExpense = {
-  id?: string | number
-  category: string
-  cost: number | string
-  description?: string | null
-  date?: string | null
-}
-
-const router = useRouter()
 const { currentUser, logout, token } = useAuth()
+const {
+  expenses: remoteExpenses,
+  addExpense: addExpenseRemote,
+  deleteExpense: deleteExpenseRemote,
+  loading: expensesLoading,
+  error: expensesError,
+} = useExpenses()
+const router = useRouter()
 
-const newCategory = ref('')
+// Use remote expenses when available, fallback to empty array
+const expenses = computed(() => {
+  if (remoteExpenses.value.length > 0) {
+    return remoteExpenses.value.map((e) => ({
+      id: e.id,
+      category: e.category,
+      cost: e.amount,
+      description: e.description ?? undefined,
+      date: e.date,
+    }))
+  }
+  return []
+})
+
+const newName = ref('')
+const transactionType = ref<'Income' | 'Expense'>('Expense')
 const newCost = ref<number | null>(null)
-const newDescription = ref('')
+const newCategory = ref('')
 const newDate = ref('')
 const currentFilter = ref('All')
 const filterFrom = ref('')
@@ -67,13 +81,10 @@ watch(currentFilter, (val) => {
   }
 })
 const categories = [
-  { title: 'Income' },
   { title: 'Food' },
-  { title: 'Transportation' },
-  { title: 'Utilities' },
+  { title: 'Rent' },
   { title: 'Entertainment' },
-  { title: 'Healthcare' },
-  { title: 'Other Expense' },
+  { title: 'Other' },
 ]
 const filters = [
   { title: 'Today' },
@@ -114,30 +125,30 @@ function parseYMD(dateStr?: string | null) {
 
 const moneyFmt = new Intl.NumberFormat('en-US', { style: 'currency', currency: 'USD' })
 
-const filteredExpenses = computed<UIExpense[]>(() => {
-  const all = expenses.value.slice() as UIExpense[] // copy
+const filteredExpenses = computed(() => {
+  const all = expenses.value.slice() // copy
   const filter = currentFilter.value || 'All'
   const today = new Date()
 
-  const matched = all.filter((e: UIExpense) => {
+  const matched = all.filter((e) => {
     if (!e || !e.date) return filter === 'All'
     const dt = parseYMD(e.date)
     if (!dt) return filter === 'All'
 
     switch (filter) {
-      case 'Today':
+      case 'Daily':
         return (
           dt.getFullYear() === today.getFullYear() &&
           dt.getMonth() === today.getMonth() &&
           dt.getDate() === today.getDate()
         )
-      case 'This Week': {
+      case 'Weekly': {
         const diff = (today.getTime() - dt.getTime()) / (1000 * 60 * 60 * 24)
         return diff >= 0 && diff < 7
       }
-      case 'This Month':
+      case 'Monthly':
         return dt.getFullYear() === today.getFullYear() && dt.getMonth() === today.getMonth()
-      case 'This Year':
+      case 'Yearly':
         return dt.getFullYear() === today.getFullYear()
       case 'All':
       default:
@@ -146,7 +157,7 @@ const filteredExpenses = computed<UIExpense[]>(() => {
   })
 
   // sort newest first by date (parsed). Items with missing/invalid date go to the end.
-  matched.sort((a: UIExpense, b: UIExpense) => {
+  matched.sort((a, b) => {
     const da = parseYMD(a.date)?.getTime() ?? 0
     const db = parseYMD(b.date)?.getTime() ?? 0
     return db - da
@@ -156,7 +167,7 @@ const filteredExpenses = computed<UIExpense[]>(() => {
   const fromDt = parseYMD(filterFrom.value)
   const toDt = parseYMD(filterTo.value)
   if (fromDt || toDt) {
-    return matched.filter((e: UIExpense) => {
+    return matched.filter((e) => {
       const dt = parseYMD(e.date)
       if (!dt) return false
       if (fromDt && dt.getTime() < fromDt.getTime()) return false
@@ -169,13 +180,51 @@ const filteredExpenses = computed<UIExpense[]>(() => {
 })
 
 const totalCost = computed(() =>
-  filteredExpenses.value.reduce((sum: number, e: UIExpense) => {
+  filteredExpenses.value.reduce((sum, e) => {
     const c = Number(e.cost) || 0
     if (e.category === 'Income') return sum + c
     return sum - c
   }, 0),
 )
+
+const editingIndex = ref<number | null>(null)
+const editingItem = ref<{
+  category: string
+  cost: number
+  description: string
+  date: string
+} | null>(null)
+const editDialog = ref(false)
 const addError = ref<string | null>(null)
+
+function openEdit(idx: number) {
+  const list = filteredExpenses.value
+  const item = list[idx]
+  if (!item) return
+  editingIndex.value = idx
+  editingItem.value = {
+    category: item.category,
+    cost: Number(item.cost),
+    description: (item.description || '') as string,
+    date: (item.date || '') as string,
+  }
+  editDialog.value = true
+}
+
+function saveEdit() {
+  // Edit functionality disabled - backend doesn't support updates yet
+  // This would require a PUT/PATCH endpoint
+  alert('Edit functionality requires backend support. Please delete and re-add the expense.')
+  editDialog.value = false
+  editingIndex.value = null
+  editingItem.value = null
+}
+
+function cancelEdit() {
+  editDialog.value = false
+  editingIndex.value = null
+  editingItem.value = null
+}
 
 async function addExpense() {
   addError.value = null
@@ -183,7 +232,8 @@ async function addExpense() {
     addError.value = 'No user is currently logged in.'
     return
   }
-  const category = (newCategory.value || '').trim()
+  const name = (newName.value || '').trim()
+  const category = transactionType.value === 'Income' ? 'Income' : (newCategory.value || '').trim()
   const amount = Number(newCost.value)
   const description = (newDescription.value || '').trim()
   const date = newDate.value
@@ -209,13 +259,16 @@ async function addExpense() {
     date,
   })
   if (!created) {
-    // Fallback: do nothing silently (remote is source of truth now)
+    addError.value = expensesError.value || 'Failed to add expense.'
+    return
   }
 
-  newCategory.value = ''
+  // Clear form
+  newName.value = ''
   newCost.value = null
-  newDescription.value = ''
+  newCategory.value = ''
   newDate.value = ''
+  transactionType.value = 'Expense'
 }
 
 async function deleteExpense(indexOrId: number | string) {
@@ -225,19 +278,13 @@ async function deleteExpense(indexOrId: number | string) {
     const id = typeof indexOrId === 'number' ? filteredExpenses.value[indexOrId]?.id : indexOrId
     if (!id) return
     const ok = await deleteExpenseRemote(id as string | number)
+    const ok = await deleteExpenseRemote(id as string | number)
     if (!ok) {
-      // if remote delete failed, do nothing
+      addError.value = expensesError.value || 'Failed to delete expense.'
     }
     return
   }
-  // No local mode anymore
-}
-
-function onLogout() {
-  if (token?.value) {
-    logout()
-    router.push({ name: 'login' })
-  }
+  // No local mode anymore - backend is required
 }
 </script>
 
@@ -349,14 +396,250 @@ function onLogout() {
 </template>
 
 <style scoped>
+.expense-page {
+  padding: 20px;
+  max-width: 1200px;
+  margin: 0 auto;
+}
+
+.expense-content {
+  background: white;
+  padding: 30px;
+  border-radius: 8px;
+  box-shadow: 0 2px 8px rgba(0, 0, 0, 0.1);
+}
+
+h2 {
+  font-size: 20px;
+  font-weight: 600;
+  color: #2c3e50;
+  margin-bottom: 20px;
+  border-left: 4px solid #3498db;
+  padding-left: 15px;
+}
+
+.add-record-form {
+  border: 2px solid #3498db;
+  border-radius: 8px;
+  padding: 20px;
+  max-width: 500px;
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+  background: #f8f9fa;
+}
+
+.form-row {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+
+.form-row label {
+  min-width: 80px;
+  font-size: 14px;
+  color: #333;
+}
+
+.form-row input[type='text'],
+.form-row input[type='number'],
+.form-row input[type='date'],
+.form-row select {
+  flex: 1;
+  padding: 8px 10px;
+  border: 1px solid #ccc;
+  border-radius: 4px;
+  font-size: 14px;
+  transition: border-color 0.2s;
+}
+
+.form-row input:focus,
+.form-row select:focus {
+  outline: none;
+  border-color: #3498db;
+  box-shadow: 0 0 0 2px rgba(52, 152, 219, 0.2);
+}
+
+.radio-group {
+  display: flex;
+  gap: 20px;
+}
+
+.radio-label {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  cursor: pointer;
+  min-width: auto;
+}
+
+.radio-label input[type='radio'] {
+  width: auto;
+  flex: none;
+}
+
+.amount-input {
+  display: flex;
+  align-items: center;
+  flex: 1;
+}
+
+.dollar-sign {
+  padding: 8px 4px 8px 10px;
+  border: 1px solid #ccc;
+  border-right: none;
+  border-radius: 4px 0 0 4px;
+  background: #f9f9f9;
+}
+
+.amount-input input {
+  border-left: none;
+  border-radius: 0 4px 4px 0;
+}
+
+.save-btn {
+  padding: 10px 20px;
+  background: #27ae60;
+  border: none;
+  border-radius: 4px;
+  cursor: pointer;
+  font-size: 14px;
+  color: white;
+  font-weight: 500;
+  align-self: center;
+  margin-top: 10px;
+  transition: background 0.2s;
+}
+
+.save-btn:hover {
+  background: #229954;
+}
+
+.error-message {
+  color: #b71c1c;
+  margin-top: 10px;
+  font-size: 14px;
+}
+
+.filters {
+  display: flex;
+  gap: 12px;
+  margin-bottom: 20px;
+  flex-wrap: wrap;
+}
+
+.filter-select,
+.date-input {
+  padding: 8px 10px;
+  border: 1px solid #ccc;
+  border-radius: 4px;
+  font-size: 14px;
+}
+
+.expenses-table {
+  width: 100%;
+  border-collapse: collapse;
+  margin-top: 20px;
+}
+
+.expenses-table th {
+  text-align: left;
+  padding: 12px;
+  border-bottom: 2px solid #3498db;
+  font-weight: 600;
+  color: #2c3e50;
+  background: #ecf0f1;
+}
+
+.expenses-table td {
+  padding: 12px;
+  border-bottom: 1px solid #eee;
+  color: #666;
+}
+
+.expenses-table tbody tr:hover {
+  background: #f9f9f9;
+}
+
+.action-icons {
+  display: flex;
+  gap: 10px;
+}
+
+.icon {
+  cursor: pointer;
+  font-size: 16px;
+}
+
+.icon:hover {
+  opacity: 0.7;
+}
+
+.modal-overlay {
+  position: fixed;
+  top: 0;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  background: rgba(0, 0, 0, 0.5);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  z-index: 1000;
+}
+
+.modal-content {
+  background: white;
+  padding: 30px;
+  border-radius: 4px;
+  max-width: 500px;
+  width: 90%;
+}
+
+.modal-content h3 {
+  margin-bottom: 20px;
+  font-size: 18px;
+  color: #333;
+}
+
+.edit-form {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+}
+
+.modal-actions {
+  display: flex;
+  gap: 12px;
+  justify-content: flex-end;
+  margin-top: 10px;
+}
+
+.cancel-btn {
+  padding: 8px 16px;
+  background: #95a5a6;
+  border: none;
+  border-radius: 4px;
+  cursor: pointer;
+  font-size: 14px;
+  color: white;
+  transition: background 0.2s;
+}
+
+.cancel-btn:hover {
+  background: #7f8c8d;
+}
+
 .income-amount {
-  color: #29a431; /* green */
+  color: #29a431;
   font-weight: 600;
 }
+
 .expense-amount {
-  color: #b71c1c; /* red */
+  color: #b71c1c;
   font-weight: 600;
 }
+
 .total-zero {
   color: #000;
   font-weight: 700;

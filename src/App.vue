@@ -1,118 +1,123 @@
 <script setup lang="ts">
 import router from './router'
 import { useUsers } from './stores/useUsers'
-import { computed } from 'vue'
 import { useAuth } from './stores/useAuth'
+import { computed } from 'vue'
 
-const links = [
-  { name: 'GitHub', url: 'https://github.com' },
-  { name: 'Instagram', url: 'https://instagram.com' },
-  { name: 'Facebook', url: 'https://facebook.com' },
-  { name: 'X', url: 'https://twitter.com' },
-  { name: 'Linkedin', url: 'https://www.linkedin.com/' },
-]
-
-// Define currentUser as a ref (or get it from your store if needed)
-const currentUser = useUsers().currentUser
+// Use backend auth when available, fallback to local demo users
 const { token, currentUser: authUser, logout: authLogout } = useAuth()
+const { currentUser: localUser } = useUsers()
 const isAuthed = computed(() => !!(token.value || authUser.value))
-
+const displayUser = computed(() => authUser.value || localUser.value)
 const isAdmin = computed(
-  () => authUser.value?.username === 'admin' || currentUser.value?.username === 'admin',
+  () => authUser.value?.username === 'admin' || localUser.value?.username === 'admin',
 )
-
-const usersLinkLabel = computed(() => (isAdmin.value ? 'All Users' : 'User Profile'))
 
 function logOut() {
   if (isAuthed.value) {
     authLogout()
   }
   // Clear demo user as well for consistency
-  currentUser.value = null
-  router.push({ name: 'login' })
+  localUser.value = null
+  router.push({ name: 'home' })
 }
 </script>
 <template>
   <div>
-    <header class="app-header pa-5" justify="center">
-      <nav>
-        <router-link to="/">Home</router-link>
-        <router-link v-if="!isAuthed" to="/login">Login</router-link>
-        <router-link to="/users">{{ usersLinkLabel }}</router-link>
-        <router-link to="/expenses" v-if="isAuthed">My Expenses</router-link>
-        <router-link to="/about">About</router-link>
-        <router-link to="/contact">Contact</router-link>
-        <router-link to="/credits">Credits</router-link>
-      </nav>
+    <header class="app-header">
+      <div class="header-content">
+        <router-link to="/" class="logo">Project Foxtrot</router-link>
+        <nav class="header-nav">
+          <router-link to="/about">About</router-link>
+          <router-link to="/credits">Credits</router-link>
+          <router-link to="/contact">Contact</router-link>
+          <router-link v-if="displayUser" to="/users">{{
+            isAdmin ? 'Users' : 'My Info'
+          }}</router-link>
+          <router-link v-if="isAuthed" to="/expenses">My Expenses</router-link>
+          <router-link v-if="!isAuthed" to="/login">Login</router-link>
+          <button v-if="isAuthed" @click="logOut" class="logout-btn">Log Out</button>
+        </nav>
+      </div>
+      <div class="header-divider"></div>
     </header>
 
     <v-app>
       <router-view />
-
-      <v-footer class="app-footer" padless>
-        <div class="footer-inner">
-          <div class="links">
-            <v-btn
-              v-for="link in links"
-              :key="link.name"
-              variant="text"
-              rounded
-              :href="link.url"
-              target="_blank"
-              rel="noopener"
-            >
-              {{ link.name }}
-            </v-btn>
-          </div>
-          <div>
-            <v-btn v-if="isAuthed" @click="logOut" color="red"> Log Out </v-btn>
-          </div>
-          <div class="copyright">{{ new Date().getFullYear() }} — <strong>Foxtrot</strong></div>
-        </div>
-      </v-footer>
     </v-app>
   </div>
 </template>
 
 <style scoped>
 .app-header {
-  padding: 12px 20px;
-  background: #fafafa;
-  border-bottom: 1px solid #eee;
+  background: #f0f0f0;
+  padding: 0;
+  box-shadow: 0 2px 4px rgba(0, 0, 0, 0.1);
 }
-.app-header nav {
+
+.header-content {
   display: flex;
-  gap: 12px;
-}
-.app-header a {
-  color: #3b82f6;
-  text-decoration: none;
-}
-.app-header a.router-link-active {
-  font-weight: bold;
-  text-decoration: underline;
-}
-.app-header a:hover {
-  text-decoration: underline;
-}
-.app-footer {
-  background: transparent;
-  padding: 12px 20px;
-}
-.footer-inner {
-  display: flex;
-  align-items: center;
   justify-content: space-between;
-  gap: 12px;
+  align-items: center;
+  padding: 12px 20px;
   max-width: 1200px;
   margin: 0 auto;
-  width: 100%;
 }
-.footer-inner .links {
+
+.logo {
+  font-size: 18px;
+  font-weight: 600;
+  color: #2c3e50;
+  text-decoration: none;
+  cursor: pointer;
+}
+
+.logo:hover {
+  color: #1a252f;
+}
+
+.header-nav {
   display: flex;
-  gap: 8px;
+  gap: 20px;
+  align-items: center;
 }
-.footer-inner .copyright {
-  color: var(--color-text);
+
+.header-nav a {
+  color: #555;
+  text-decoration: none;
+  font-size: 14px;
+  transition: color 0.2s;
+}
+
+.header-nav a:hover {
+  color: #3498db;
+  text-decoration: underline;
+}
+
+.header-nav a.router-link-active {
+  color: #3498db;
+  font-weight: 500;
+}
+
+.logout-btn {
+  background: #e74c3c;
+  border: 1px solid #c0392b;
+  padding: 6px 12px;
+  border-radius: 4px;
+  cursor: pointer;
+  color: white;
+  font-size: 14px;
+  transition: background 0.2s;
+}
+
+.logout-btn:hover {
+  background: #c0392b;
+  color: white;
+}
+
+.header-divider {
+  height: 1px;
+  background: #ddd;
+  width: 100%;
 }
 </style>
