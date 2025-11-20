@@ -146,10 +146,40 @@ function saveEdit() {
 }
 
 function onDelete(id: string) {
-  const ok = deleteUser(id)
-  if (!ok) {
-    // optional: show a message or ignore
-    // console.warn('Not allowed to delete this user')
+  if (!confirm('Are you sure you want to delete this user?')) return
+
+  // If using remote auth, delete from backend
+  if (token.value) {
+    deleteRemoteUser(id)
+  } else {
+    // Local user deletion
+    const ok = deleteUser(id)
+    if (!ok) {
+      alert('Failed to delete user. You may not have permission.')
+    }
+  }
+}
+
+async function deleteRemoteUser(userId: string) {
+  const { authHeaders } = useAuth()
+  try {
+    const headers: HeadersInit = { ...(authHeaders() as Record<string, string>) }
+    const res = await fetch(`http://localhost:5000/api/users/${userId}`, {
+      method: 'DELETE',
+      headers,
+    })
+    if (!res.ok) {
+      const error = await res.json().catch(() => ({ error: 'Unknown error' }))
+      throw new Error(error.error || `Failed to delete user (${res.status})`)
+    }
+    // Refresh the user list after deletion
+    const { fetchRemoteUsers } = useUsersRemote()
+    await fetchRemoteUsers()
+    alert('User deleted successfully')
+  } catch (err) {
+    const message = err instanceof Error ? err.message : 'Unknown error'
+    alert(`Failed to delete user: ${message}`)
+    console.error('Error deleting user:', err)
   }
 }
 
