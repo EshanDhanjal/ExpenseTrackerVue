@@ -4,6 +4,15 @@ import { useExpenses } from '../stores/useExpenses'
 import { computed, ref, watch } from 'vue'
 import { useRouter } from 'vue-router'
 
+type UIExpense = {
+  id?: string | number
+  category: string
+  cost: number | string
+  description?: string | null
+  date?: string | null
+}
+
+const router = useRouter()
 const { currentUser, logout, token } = useAuth()
 const {
   expenses: remoteExpenses,
@@ -12,26 +21,10 @@ const {
   loading: expensesLoading,
   error: expensesError,
 } = useExpenses()
-const router = useRouter()
 
-// Use remote expenses when available, fallback to empty array
-const expenses = computed(() => {
-  if (remoteExpenses.value.length > 0) {
-    return remoteExpenses.value.map((e) => ({
-      id: e.id,
-      category: e.category,
-      cost: e.amount,
-      description: e.description ?? undefined,
-      date: e.date,
-    }))
-  }
-  return []
-})
-
-const newName = ref('')
-const transactionType = ref<'Income' | 'Expense'>('Expense')
-const newCost = ref<number | null>(null)
 const newCategory = ref('')
+const newCost = ref<number | null>(null)
+const newDescription = ref('')
 const newDate = ref('')
 const currentFilter = ref('All')
 const filterFrom = ref('')
@@ -80,12 +73,17 @@ watch(currentFilter, (val) => {
       break
   }
 })
+
 const categories = [
+  { title: 'Income' },
   { title: 'Food' },
-  { title: 'Rent' },
+  { title: 'Transportation' },
+  { title: 'Utilities' },
   { title: 'Entertainment' },
-  { title: 'Other' },
+  { title: 'Healthcare' },
+  { title: 'Other Expense' },
 ]
+
 const filters = [
   { title: 'Today' },
   { title: 'This Week' },
@@ -93,14 +91,7 @@ const filters = [
   { title: 'This Year' },
   { title: 'All' },
 ]
-// Use remote expenses store; fall back to local embedded expenses if remote not yet loaded.
-const {
-  expenses: remoteExpenses,
-  addExpense: addExpenseRemote,
-  deleteExpense: deleteExpenseRemote,
-  loading: expensesLoading,
-  error: expensesError,
-} = useExpenses()
+
 const expenses = computed<UIExpense[]>(() => {
   if (remoteExpenses.value.length > 0)
     return remoteExpenses.value.map((e) => ({
@@ -232,8 +223,7 @@ async function addExpense() {
     addError.value = 'No user is currently logged in.'
     return
   }
-  const name = (newName.value || '').trim()
-  const category = transactionType.value === 'Income' ? 'Income' : (newCategory.value || '').trim()
+  const category = (newCategory.value || '').trim()
   const amount = Number(newCost.value)
   const description = (newDescription.value || '').trim()
   const date = newDate.value
@@ -264,11 +254,10 @@ async function addExpense() {
   }
 
   // Clear form
-  newName.value = ''
   newCost.value = null
   newCategory.value = ''
+  newDescription.value = ''
   newDate.value = ''
-  transactionType.value = 'Expense'
 }
 
 async function deleteExpense(indexOrId: number | string) {
@@ -278,13 +267,12 @@ async function deleteExpense(indexOrId: number | string) {
     const id = typeof indexOrId === 'number' ? filteredExpenses.value[indexOrId]?.id : indexOrId
     if (!id) return
     const ok = await deleteExpenseRemote(id as string | number)
-    const ok = await deleteExpenseRemote(id as string | number)
     if (!ok) {
       addError.value = expensesError.value || 'Failed to delete expense.'
     }
     return
   }
-  // No local mode anymore - backend is required
+  // No local mode anymore
 }
 </script>
 

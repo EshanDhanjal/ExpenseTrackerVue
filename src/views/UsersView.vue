@@ -21,9 +21,11 @@ const { users, currentUser: localUser, updateUser, deleteUser } = useUsers()
 const { usersRemote, loadingUsers, usersError } = useUsersRemote()
 const { token, currentUser: authUser, logout } = useAuth()
 const editing = ref<User | null>(null)
+const editDialog = ref(false)
+const deleteDialog = ref(false)
+const userToDelete = ref<User | null>(null)
 const reportDialog = ref(false)
 const reportUser = ref<User | null>(null)
-// Full report across all users
 const allReportDialog = ref(false)
 const selectedReportUserId = ref<string>('all')
 const usersWithExpenses = ref<User[]>([])
@@ -45,15 +47,6 @@ const effectiveUsers = computed<User[]>(() => {
 
 // Prefer backend auth user for display; fallback to local demo user
 const displayCurrentUser = computed(() => authUser.value || localUser.value)
-const editing = ref<User | null>(null)
-const editDialog = ref(false)
-const deleteDialog = ref(false)
-const userToDelete = ref<User | null>(null)
-const reportDialog = ref(false)
-const reportUser = ref<User | null>(null)
-// Full report across all users
-const allReportDialog = ref(false)
-const selectedReportUserId = ref<string>('all')
 
 const usersList = computed(() => {
   const sorted = [...effectiveUsers.value].sort((a, b) => {
@@ -68,10 +61,6 @@ const usersList = computed(() => {
 
 const moneyFmt = new Intl.NumberFormat('en-US', { style: 'currency', currency: 'USD' })
 
-// Unified current user (remote auth takes precedence)
-const displayCurrentUser = computed(() => authUser.value || currentUser.value)
-const isAdmin = computed(() => displayCurrentUser.value?.username === 'admin')
-
 function dateMs(date?: string) {
   if (!date) return 0
   const parts = String(date).split('-')
@@ -81,7 +70,6 @@ function dateMs(date?: string) {
     const d = Number(parts[2])
     return new Date(y, m, d).getTime()
   }
-  // fallback
   const t = Date.parse(date)
   return isNaN(t) ? 0 : t
 }
@@ -105,10 +93,6 @@ function totalFor(expenses: any[] = []) {
   }, 0)
 }
 
-// Note: Combined report would need backend API support for fetching all expenses
-// For now, combined report functionality is disabled when using backend
-
-// Dropdown items and filtered list for full report
 const userSelectItems = computed(() => [
   { title: 'All Users', value: 'all' },
   ...usersList.value.map((u) => ({
@@ -123,6 +107,8 @@ const usersToShow = computed(() => {
     ? source
     : source.filter((u) => u.id === selectedReportUserId.value)
 })
+
+const isAdmin = computed(() => displayCurrentUser.value?.username === 'admin')
 
 function startEdit(u: User) {
   editing.value = { ...u }
@@ -294,10 +280,10 @@ function onLogout() {
       <table class="users-table">
         <thead>
           <tr>
-            <th>Username</th>
-            <th>Email</th>
-            <th>Type</th>
-            <th>Individual Report</th>
+            <th class="pa-5">Username</th>
+            <th class="pa-5">Email</th>
+            <th class="pa-5">Type</th>
+            <th class="pa-5">Individual Report</th>
             <th></th>
             <th></th>
           </tr>
@@ -305,9 +291,9 @@ function onLogout() {
         <tbody>
           <template v-for="u in usersList" :key="u.id">
             <tr v-if="displayCurrentUser && (isAdmin || displayCurrentUser.id === u.id)">
-              <td>{{ u.username }}</td>
-              <td>{{ u.email || 'N/A' }}</td>
-              <td>{{ u.username === 'admin' ? 'Admin' : 'User' }}</td>
+              <td class="pa-5">{{ u.username }}</td>
+              <td class="pa-5">{{ u.email || 'N/A' }}</td>
+              <td class="pa-5">{{ u.username === 'admin' ? 'Admin' : 'User' }}</td>
               <td>
                 <button
                   class="pa-3"
@@ -332,13 +318,13 @@ function onLogout() {
                   v-if="displayCurrentUser && (displayCurrentUser.id === u.id || isAdmin)"
                   @click="getReport(u.id)"
                 >
-                  🗑️
-                </span>
+                  Get Report
+                </button>
               </td>
             </tr>
           </template>
           <tr v-if="usersList.length === 0 && !loadingUsers">
-            <td colspan="6" style="text-align: center; padding: 20px; color: #666;">
+            <td colspan="6" style="text-align: center; padding: 20px; color: #666">
               No users yet.
             </td>
           </tr>
@@ -366,19 +352,6 @@ function onLogout() {
               <button @click="cancelEdit" class="cancel-btn">Cancel</button>
               <button @click="saveEdit" class="save-btn">Save Changes</button>
             </div>
-          </div>
-        </div>
-      </div>
-
-      <!-- Delete Confirmation Modal -->
-      <div v-if="deleteDialog" class="modal-overlay" @click="cancelDelete">
-        <div class="modal-content delete-modal" @click.stop>
-          <p class="delete-question">
-            Are you sure you want to delete user {{ userToDelete?.username }}?
-          </p>
-          <div class="modal-actions">
-            <button @click="onDelete" class="delete-btn">Delete User</button>
-            <button @click="cancelDelete" class="cancel-btn">Cancel</button>
           </div>
         </div>
       </div>
