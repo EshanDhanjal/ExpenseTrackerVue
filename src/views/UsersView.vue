@@ -150,19 +150,26 @@ function saveEdit() {
 function onDelete(id: string) {
   if (!confirm('Are you sure you want to delete this user?')) return
 
+  // Check if user is deleting themselves
+  const isDeletingSelf = displayCurrentUser.value?.id === id
+
   // If using remote auth, delete from backend
   if (token.value) {
-    deleteRemoteUser(id)
+    deleteRemoteUser(id, isDeletingSelf)
   } else {
     // Local user deletion
     const ok = deleteUser(id)
     if (!ok) {
       alert('Failed to delete user. You may not have permission.')
+    } else if (isDeletingSelf) {
+      // Log out if user deleted themselves
+      logout()
+      router.push({ name: 'login' })
     }
   }
 }
 
-async function deleteRemoteUser(userId: string) {
+async function deleteRemoteUser(userId: string, isDeletingSelf: boolean) {
   const { authHeaders } = useAuth()
   try {
     const headers: HeadersInit = { ...(authHeaders() as Record<string, string>) }
@@ -174,10 +181,18 @@ async function deleteRemoteUser(userId: string) {
       const error = await res.json().catch(() => ({ error: 'Unknown error' }))
       throw new Error(error.error || `Failed to delete user (${res.status})`)
     }
-    // Refresh the user list after deletion
-    const { fetchRemoteUsers } = useUsersRemote()
-    await fetchRemoteUsers()
+
     alert('User deleted successfully')
+
+    // If user deleted themselves, log out and redirect
+    if (isDeletingSelf) {
+      logout()
+      router.push({ name: 'login' })
+    } else {
+      // Otherwise, refresh the user list
+      const { fetchRemoteUsers } = useUsersRemote()
+      await fetchRemoteUsers()
+    }
   } catch (err) {
     const message = err instanceof Error ? err.message : 'Unknown error'
     alert(`Failed to delete user: ${message}`)

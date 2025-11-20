@@ -6,7 +6,7 @@ import { computed } from 'vue'
 
 // Use backend auth when available, fallback to local demo users
 const { token, currentUser: authUser, logout: authLogout } = useAuth()
-const { currentUser: localUser } = useUsers()
+const { currentUser: localUser, logout: localLogout } = useUsers()
 const isAuthed = computed(() => !!(token.value || authUser.value))
 const displayUser = computed(() => authUser.value || localUser.value)
 const isAdmin = computed(
@@ -14,11 +14,11 @@ const isAdmin = computed(
 )
 
 function logOut() {
-  if (isAuthed.value) {
-    authLogout()
-  }
-  // Clear demo user as well for consistency
-  localUser.value = null
+  // Clear auth state
+  authLogout()
+  // Clear local demo user state
+  localLogout()
+  // Redirect to home
   router.push({ name: 'home' })
 }
 </script>
