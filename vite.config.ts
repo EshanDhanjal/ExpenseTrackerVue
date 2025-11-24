@@ -15,4 +15,15 @@ export default defineConfig({
       '@': fileURLToPath(new URL('./src', import.meta.url))
     },
   },
+
+  // 👇👇 ADD THIS SECTION FOR VITEST
+  test: {
+    environment: 'jsdom',   // simulate browser DOM
+    globals: true,           // allows using describe/it/expect without imports
+    setupFiles: [],          // optional in case we need global setup
+    coverage: {
+      provider: 'v8',        // optional: enables coverage reporting
+    },
+  },
 })
+
