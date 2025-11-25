@@ -39,17 +39,42 @@ vi.mock('vue-router', () => ({
   }),
 }))
 
-//  Vuetify stubs  //
+// Vuetify stubs with props to prevent warnings
 const vuetifyStubs = {
-  'v-card': { template: '<div><slot /></div>' },
-  'v-card-title': { template: '<div><slot /></div>' },
-  'v-form': { template: '<form @submit.prevent="$emit(\'submit\')"><slot /></form>' },
-  'v-select': { template: '<select><slot /></select>' },
-  'v-text-field': { template: '<input><slot /></input>' },
-  'v-row': { template: '<div><slot /></div>' },
-  'v-btn': { template: '<button><slot /></button>' },
-  'v-icon': { template: '<span><slot /></span>' },
+  'v-card': { 
+    props: ['class', 'style'], 
+    template: '<div><slot /></div>' 
+  },
+  'v-card-title': { 
+    props: ['class', 'style'], 
+    template: '<div><slot /></div>' 
+  },
+  'v-form': { 
+    props: ['class', 'style'], 
+    template: '<form @submit.prevent="$emit(\'submit\')"><slot /></form>' 
+  },
+  'v-select': { 
+    props: ['modelValue', 'items', 'itemTitle', 'itemValue', 'label', 'dense', 'style'],
+    template: '<select><slot /></select>' 
+  },
+  'v-text-field': { 
+    props: ['modelValue', 'type', 'label', 'dense', 'style', 'placeholder'],
+    template: '<input><slot /></input>' 
+  },
+  'v-row': { 
+    props: ['class', 'style'], 
+    template: '<div><slot /></div>' 
+  },
+  'v-btn': { 
+    props: ['icon', 'color', 'type', 'ariaLabel', 'title', 'class', 'style'], 
+    template: '<button><slot /></button>' 
+  },
+  'v-icon': { 
+    props: ['class', 'style'], 
+    template: '<span><slot /></span>' 
+  },
 }
+
 
 // mock alert used in saveEdit() (even though edit is effectively disabled)
 Object.defineProperty(window, 'alert', {
