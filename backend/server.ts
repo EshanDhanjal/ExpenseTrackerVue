@@ -316,9 +316,26 @@ function shutdown() {
 process.on('SIGINT', shutdown)
 process.on('SIGTERM', shutdown)
 
-app.listen(Number(PORT), () => {
-  console.log(`Backend listening on http://localhost:${PORT}`)
-})
+// Start server with simple port-fallback (tries next ports if in use)
+function tryListen(port: number, attemptsLeft = 5) {
+  app
+    .listen(port, () => {
+      console.log(`Backend listening on http://localhost:${port}`)
+    })
+    .on('error', (err: unknown) => {
+      const code = (err as { code?: string }).code
+      if (code === 'EADDRINUSE' && attemptsLeft > 0) {
+        const next = port + 1
+        console.warn(`Port ${port} in use, trying ${next}...`)
+        tryListen(next, attemptsLeft - 1)
+      } else {
+        console.error('Failed to start server:', err)
+        process.exit(1)
+      }
+    })
+}
+
+tryListen(Number(PORT))
 
 // -------------------- Auth Middleware --------------------
 function authMiddleware(req: express.Request, res: express.Response, next: express.NextFunction) {
