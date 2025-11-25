@@ -1,38 +1,57 @@
+// src/tests/ExpenseView.spec.ts
 import { describe, it, expect, beforeEach, vi } from 'vitest'
 import { mount } from '@vue/test-utils'
 import { ref } from 'vue'
 import ExpenseView from '@/views/ExpenseView.vue'
 
-// --- Mock the useUsers store --- //
-const currentUser = ref<any | null>(null)
-const users = ref<any[]>([])
-const mockUpdateUser = vi.fn()
+//  Mocks for useAuth and useExpenses  //
 
-vi.mock('@/stores/useUsers', () => ({
-  useUsers: () => ({
-    users,
-    currentUser,
-    updateUser: mockUpdateUser,
+const mockCurrentUser = ref<any | null>(null)
+const mockToken = ref<string | null>(null)
+
+const mockExpenses = ref<any[]>([])
+const mockAddExpenseRemote = vi.fn()
+const mockDeleteExpenseRemote = vi.fn()
+const mockExpensesLoading = ref(false)
+const mockExpensesError = ref<string | null>(null)
+
+vi.mock('../stores/useAuth', () => ({
+  useAuth: () => ({
+    currentUser: mockCurrentUser,
+    logout: vi.fn(),
+    token: mockToken,
   }),
 }))
 
-// --- Stub Vuetify components so we don't need the full Vuetify plugin --- //
+vi.mock('../stores/useExpenses', () => ({
+  useExpenses: () => ({
+    expenses: mockExpenses,
+    addExpense: mockAddExpenseRemote,
+    deleteExpense: mockDeleteExpenseRemote,
+    loading: mockExpensesLoading,
+    error: mockExpensesError,
+  }),
+}))
+
+vi.mock('vue-router', () => ({
+  useRouter: () => ({
+    push: vi.fn(),
+  }),
+}))
+
+//  Vuetify stubs  //
 const vuetifyStubs = {
   'v-card': { template: '<div><slot /></div>' },
   'v-card-title': { template: '<div><slot /></div>' },
-  'v-card-text': { template: '<div><slot /></div>' },
-  'v-card-actions': { template: '<div><slot /></div>' },
-  'v-form': { template: '<form><slot /></form>' },
+  'v-form': { template: '<form @submit.prevent="$emit(\'submit\')"><slot /></form>' },
   'v-select': { template: '<select><slot /></select>' },
-  'v-text-field': { template: '<input />' },
-  'v-btn': { template: '<button><slot /></button>' },
-  'v-dialog': { template: '<div><slot /></div>' },
-  'v-spacer': { template: '<span />' },
+  'v-text-field': { template: '<input><slot /></input>' },
   'v-row': { template: '<div><slot /></div>' },
+  'v-btn': { template: '<button><slot /></button>' },
   'v-icon': { template: '<span><slot /></span>' },
 }
 
-// Mock alert so saveEdit can use it without JSDOM exploding
+// mock alert used in saveEdit() (even though edit is effectively disabled)
 Object.defineProperty(window, 'alert', {
   value: vi.fn(),
   writable: true,
@@ -47,110 +66,121 @@ const factory = () =>
 
 describe('ExpenseView.vue', () => {
   beforeEach(() => {
-    // reset store-like state before each test
-    currentUser.value = {
-      id: '1',
-      username: 'jenn',
-      expenses: [],
-    }
-    users.value = [currentUser.value]
-    mockUpdateUser.mockReset()
+    mockCurrentUser.value = null
+    mockToken.value = null
+    mockExpenses.value = []
+    mockExpensesLoading.value = false
+    mockExpensesError.value = null
+    mockAddExpenseRemote.mockReset()
+    mockDeleteExpenseRemote.mockReset()
     ;(window.alert as any).mockReset?.()
   })
 
   it('shows the current user name in the title', () => {
+    mockCurrentUser.value = { id: '1', username: 'dom' }
+
     const wrapper = factory()
-    expect(wrapper.text()).toContain('Expenses for jenn')
+    expect(wrapper.text()).toContain('Expenses for dom')
   })
 
   it('shows an error when trying to add expense with no logged-in user', async () => {
-    currentUser.value = null // simulate logged-out state
-
+    mockCurrentUser.value = null
     const wrapper = factory()
     const vm = wrapper.vm as any
-
-    vm.newCategory = 'Food'
-    vm.newCost = 12.5
-    vm.newDescription = 'Lunch'
-    vm.newDate = '2025-01-02'
 
     await vm.addExpense()
 
     expect(vm.addError).toBe('No user is currently logged in.')
-    expect(mockUpdateUser).not.toHaveBeenCalled()
+    expect(mockAddExpenseRemote).not.toHaveBeenCalled()
   })
 
   it('validates missing category when adding an expense', async () => {
+    mockCurrentUser.value = { id: '1', username: 'jenn' }
     const wrapper = factory()
     const vm = wrapper.vm as any
 
-    vm.newCategory = '' // no category
     vm.newCost = 20
-    vm.newDescription = 'Groceries'
     vm.newDate = '2025-01-02'
 
     await vm.addExpense()
 
     expect(vm.addError).toBe('Please choose a category.')
-    expect(currentUser.value!.expenses).toHaveLength(0)
-    expect(mockUpdateUser).not.toHaveBeenCalled()
+    expect(mockAddExpenseRemote).not.toHaveBeenCalled()
   })
 
   it('validates invalid cost when adding an expense', async () => {
+    mockCurrentUser.value = { id: '1', username: 'jenn' }
     const wrapper = factory()
     const vm = wrapper.vm as any
 
     vm.newCategory = 'Food'
-    vm.newCost = -5 // invalid
-    vm.newDescription = 'Bad data'
+    vm.newCost = -5
     vm.newDate = '2025-01-02'
 
     await vm.addExpense()
 
     expect(vm.addError).toBe('Please enter a valid positive amount.')
-    expect(currentUser.value!.expenses).toHaveLength(0)
-    expect(mockUpdateUser).not.toHaveBeenCalled()
+    expect(mockAddExpenseRemote).not.toHaveBeenCalled()
   })
 
-  it('adds a valid expense, updates the user, clears the form, and updates total', async () => {
+  it('validates missing date when adding an expense', async () => {
+    mockCurrentUser.value = { id: '1', username: 'jenn' }
     const wrapper = factory()
     const vm = wrapper.vm as any
 
     vm.newCategory = 'Food'
     vm.newCost = 25
-    vm.newDescription = 'Groceries'
+    vm.newDate = '' // missing
+
+    await vm.addExpense()
+
+    expect(vm.addError).toBe('Please select a date.')
+    expect(mockAddExpenseRemote).not.toHaveBeenCalled()
+  })
+
+  it('adds a valid expense via remote store and clears the form', async () => {
+    mockCurrentUser.value = { id: '1', username: 'dom' }
+    mockAddExpenseRemote.mockResolvedValue({
+      id: 'exp-1',
+      category: 'Food',
+      amount: 25,
+      description: 'Lunch',
+      date: '2025-01-02',
+    })
+
+    const wrapper = factory()
+    const vm = wrapper.vm as any
+
+    vm.newCategory = 'Food'
+    vm.newCost = 25
+    vm.newDescription = 'Lunch'
     vm.newDate = '2025-01-02'
 
     await vm.addExpense()
 
-    // One expense added
-    expect(currentUser.value!.expenses).toHaveLength(1)
-    const exp = currentUser.value!.expenses[0]
-    expect(exp.category).toBe('Food')
-    expect(exp.cost).toBe(25)
-    expect(exp.description).toBe('Groceries')
-    expect(exp.date).toBe('2025-01-02')
-    expect(exp.id).toBeTruthy()
+    expect(mockAddExpenseRemote).toHaveBeenCalledTimes(1)
+    expect(mockAddExpenseRemote).toHaveBeenCalledWith({
+      userId: '1',
+      category: 'Food',
+      amount: 25,
+      description: 'Lunch',
+      date: '2025-01-02',
+    })
 
-    // updateUser was called once with the current user
-    expect(mockUpdateUser).toHaveBeenCalledTimes(1)
-    expect(mockUpdateUser).toHaveBeenCalledWith(currentUser.value)
-
-    // Form cleared
+    // form cleared
     expect(vm.newCategory).toBe('')
     expect(vm.newCost).toBeNull()
     expect(vm.newDescription).toBe('')
     expect(vm.newDate).toBe('')
-
-    // totalCost: Food is an expense -> subtract from 0
-    expect(vm.totalCost).toBe(-25)
+    expect(vm.addError).toBeNull()
   })
 
-  it('computes totalCost correctly for income and expenses', () => {
-    currentUser.value!.expenses = [
-      { id: 'e1', category: 'Income', cost: 100, description: 'Paycheck', date: '2025-01-01' },
-      { id: 'e2', category: 'Food', cost: 30, description: 'Dinner', date: '2025-01-02' },
-      { id: 'e3', category: 'Utilities', cost: 20, description: 'Electric', date: '2025-01-03' },
+  it('computes totalCost correctly from remote expenses', () => {
+    mockCurrentUser.value = { id: '1', username: 'dom' }
+    mockExpenses.value = [
+      { id: '1', category: 'Income', amount: 100, description: 'Pay', date: '2025-01-01' },
+      { id: '2', category: 'Food', amount: 30, description: 'Lunch', date: '2025-01-02' },
+      { id: '3', category: 'Utilities', amount: 20, description: 'Bill', date: '2025-01-03' },
     ]
 
     const wrapper = factory()
@@ -160,79 +190,62 @@ describe('ExpenseView.vue', () => {
     expect(vm.totalCost).toBe(50)
   })
 
-  it('deletes an expense by filtered index and calls updateUser', async () => {
-    // Note: filteredExpenses sorts newest first; idx 0 will be the newer date
-    currentUser.value!.expenses = [
-      { id: 'old', category: 'Food', cost: 10, description: 'Old', date: '2025-01-01' },
-      { id: 'new', category: 'Income', cost: 50, description: 'New', date: '2025-01-02' },
+  it('deletes an expense by filtered index and calls remote delete', async () => {
+    // Arrange remote expenses
+    mockExpenses.value = [
+      {
+        id: 'old',
+        userId: '1',
+        category: 'Food',
+        amount: 10,
+        description: 'Old',
+        date: '2025-01-01',
+      },
+      {
+        id: 'new',
+        userId: '1',
+        category: 'Food',
+        amount: 20,
+        description: 'New',
+        date: '2025-01-02',
+      },
     ]
+    mockCurrentUser.value = { id: '1', username: 'dom' }
+    mockDeleteExpenseRemote.mockResolvedValue(true)
 
     const wrapper = factory()
     const vm = wrapper.vm as any
 
-    // filteredExpenses[0] should correspond to the 'new' item
+    // Whatever is currently at filteredExpenses[0] is what should be deleted
+    const firstId = vm.filteredExpenses[0].id
+
     await vm.deleteExpense(0)
 
-    const remainingIds = currentUser.value!.expenses.map((e: any) => e.id)
-    expect(remainingIds).toEqual(['old'])
-    expect(mockUpdateUser).toHaveBeenCalledTimes(1)
-    expect(mockUpdateUser).toHaveBeenCalledWith(currentUser.value)
+    expect(mockDeleteExpenseRemote).toHaveBeenCalledTimes(1)
+    expect(mockDeleteExpenseRemote).toHaveBeenCalledWith(firstId)
   })
 
-  it('opens edit dialog for the correct expense and saves changes', async () => {
-    currentUser.value!.expenses = [
-      { id: 'a', category: 'Food', cost: 10, description: 'A', date: '2025-01-01' },
-      { id: 'b', category: 'Income', cost: 100, description: 'B', date: '2025-01-02' },
+  it('sets addError when remote delete fails and expensesError is set', async () => {
+    mockExpenses.value = [
+      {
+        id: 'exp-1',
+        userId: '1',
+        category: 'Food',
+        amount: 10,
+        description: 'Old',
+        date: '2025-01-01',
+      },
     ]
+    mockCurrentUser.value = { id: '1', username: 'dom' }
+    mockExpensesError.value = 'Remote delete failed.'
+    mockDeleteExpenseRemote.mockResolvedValue(false)
 
     const wrapper = factory()
     const vm = wrapper.vm as any
 
-    // Because of sorting, index 0 will be the newer date -> id 'b'
-    await vm.openEdit(0)
+    await vm.deleteExpense(0)
 
-    expect(vm.editDialog).toBe(true)
-    expect(vm.editingItem).toEqual({
-      category: 'Income',
-      cost: 100,
-      description: 'B',
-      date: '2025-01-02',
-    })
-
-    // Modify the cost and save
-    vm.editingItem.cost = 150
-    await vm.saveEdit()
-
-    // updateUser called
-    expect(mockUpdateUser).toHaveBeenCalledTimes(1)
-
-    const updated = currentUser.value!.expenses.find((e: any) => e.id === 'b')
-    expect(updated.cost).toBe(150)
-
-    // dialog closed and state reset
-    expect(vm.editDialog).toBe(false)
-    expect(vm.editingIndex).toBeNull()
-    expect(vm.editingItem).toBeNull()
-  })
-
-  it('prevents saving an edit with non-positive cost and shows alert', async () => {
-    currentUser.value!.expenses = [
-      { id: 'a', category: 'Food', cost: 10, description: 'A', date: '2025-01-01' },
-    ]
-
-    const wrapper = factory()
-    const vm = wrapper.vm as any
-
-    await vm.openEdit(0)
-    expect(vm.editDialog).toBe(true)
-
-    vm.editingItem.cost = 0 // invalid
-    await vm.saveEdit()
-
-    // No updateUser call
-    expect(mockUpdateUser).not.toHaveBeenCalled()
-
-    // alert should have been called
-    expect((window.alert as any)).toHaveBeenCalled()
+    expect(mockDeleteExpenseRemote).toHaveBeenCalledTimes(1)
+    expect(vm.addError).toBe('Remote delete failed.')
   })
 })

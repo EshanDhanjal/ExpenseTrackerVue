@@ -21,14 +21,14 @@ describe('useUsers store', () => {
     const { users, findByUsername } = useUsers()
 
     users.value.push(
-      { id: '1', username: 'jenn', password: 'pw1' },
+      { id: '1', username: 'dom', password: 'pw1' },
       { id: '2', username: 'alex', password: 'pw2' },
     )
 
-    const found = findByUsername('jenn')
+    const found = findByUsername('dom')
     expect(found).toBeDefined()
     expect(found!.id).toBe('1')
-    expect(found!.username).toBe('jenn')
+    expect(found!.username).toBe('dom')
 
     const missing = findByUsername('nobody')
     expect(missing).toBeUndefined()
@@ -38,17 +38,17 @@ describe('useUsers store', () => {
     const { users, currentUser, updateUser, findByUsername } = useUsers()
 
     // Seed a single user and log in as that user
-    const jenn = {
+    const dom = {
       id: '1',
-      username: 'jenn',
+      username: 'dom',
       password: 'old',
       expenses: [],
     }
-    users.value = [jenn]
-    currentUser.value = { ...jenn }
+    users.value = [dom]
+    currentUser.value = { ...dom }
 
     const updatedUser = {
-      ...jenn,
+      ...dom,
       password: 'newpw',
       expenses: [
         { id: 'e1', category: 'Food', cost: 10, description: 'Test', date: '2025-01-01' },
@@ -59,10 +59,10 @@ describe('useUsers store', () => {
     expect(result).toBe(true)
 
     // store array updated
-    const storedJenn = findByUsername('jenn')
-    expect(storedJenn).toBeDefined()
-    expect(storedJenn!.password).toBe('newpw')
-    expect(storedJenn!.expenses).toHaveLength(1)
+    const storedDom = findByUsername('dom')
+    expect(storedDom).toBeDefined()
+    expect(storedDom!.password).toBe('newpw')
+    expect(storedDom!.expenses).toHaveLength(1)
 
     // currentUser updated as well
     expect(currentUser.value!.password).toBe('newpw')
@@ -70,7 +70,7 @@ describe('useUsers store', () => {
     // localStorage updated under vue-demo-users
     const inStorage = JSON.parse(localStorage.getItem('vue-demo-users') ?? '[]')
     expect(inStorage).toHaveLength(1)
-    expect(inStorage[0].username).toBe('jenn')
+    expect(inStorage[0].username).toBe('dom')
     expect(inStorage[0].password).toBe('newpw')
   })
 
@@ -78,12 +78,12 @@ describe('useUsers store', () => {
     const { users, currentUser, updateUser } = useUsers()
 
     // Seed one user but log in as someone else
-    users.value = [{ id: '1', username: 'jenn', password: 'pw', expenses: [] }]
+    users.value = [{ id: '1', username: 'dom', password: 'pw', expenses: [] }]
     currentUser.value = { id: '2', username: 'alex', password: 'pw2', expenses: [] }
 
     const updatedUser = {
       id: '1',
-      username: 'jenn',
+      username: 'dom',
       password: 'newpw',
       expenses: [],
     }
