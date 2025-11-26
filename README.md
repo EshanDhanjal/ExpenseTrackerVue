@@ -23,7 +23,7 @@ npm install
 ### Compile and Hot-Reload for Development
 
 ```sh
-npm run dev
+npm run dev:full
 ```
 
 ### Type-Check, Compile and Minify for Production
@@ -34,7 +34,7 @@ npm run build
 
 ### Lint with [ESLint](https://eslint.org/)
 
-```sh
+````sh
 npm run lint
 
 ## Pointing the frontend to a shared backend (Option B)
@@ -51,9 +51,9 @@ If you deploy the backend (e.g., Render/Railway/Fly/Heroku) and want everyone to
 3. Start the frontend as usual:
 
 	```sh
-	npm run dev
+	npm run dev:full
 	```
 
 The app will call the deployed backend. If `VITE_BACKEND_URL` is not set, it defaults to `http://localhost:5000/api` for local development.
 
-```
+````

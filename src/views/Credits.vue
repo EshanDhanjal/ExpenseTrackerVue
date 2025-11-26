@@ -36,7 +36,7 @@ import Ari from '@/assets/Ari.jpg'
         <div class="credit-item">
           <img :src="Ari" alt="Ari Poggenpohl" class="credit-image" />
           <h3 class="credit-name">Ari Poggenpohl (Programmer)</h3>
-          <div class="credit-text">Helped program the website.</div>
+          <div class="credit-text">Creating, implementing, and maintaining the sql database</div>
         </div>
         <div class="divider-small"></div>
 
