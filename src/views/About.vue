@@ -55,7 +55,8 @@ import Ari from '@/assets/Ari.jpg'
           <div class="team-member">
             <img :src="Ekaterina" alt="Ekaterina Krestinskaia" class="member-image" />
             <h3 class="member-name">Ekaterina Krestinskaia</h3>
-            <div class="member-text">• Lorem Ipsum</div>
+            <div class="member-text">• Current Computer Science Major at California State University: Sacramento<br />
+                                    •Associate Degree of Science: Computer Science </div>
           </div>
           <div class="divider-small"></div>
           <div class="team-member">

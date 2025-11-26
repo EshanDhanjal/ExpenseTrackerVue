@@ -1,7 +1,11 @@
 <template>
   <div class="page">
     <div v-if="!currentUser">
-      <Login @login="onLogin" @open-register="onOpenRegister" />
+      <Login 
+        :error-message="loginError"
+        @login="onLogin" 
+        @open-register="onOpenRegister" 
+      />
       <RegisterDialog
         v-if="showRegister"
         :initial-username="prefill?.username"
@@ -9,7 +13,6 @@
         @close="showRegister=false"
         @register="onRegister"
       />
-      <div v-if="loginError" class="error-msg">{{ loginError }}</div>
     </div>
     <div v-else class="already">
       <p>You are already logged in as <strong>{{ currentUser.username }}</strong>.</p>

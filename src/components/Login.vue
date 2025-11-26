@@ -6,6 +6,8 @@
       </div>
       <div class="login-right">
         <form class="login-card" @submit.prevent="onSubmit">
+          <div v-if="errorMessage" class="login-error">{{ errorMessage }}</div>
+          
           <label for="email">Username:</label>
           <input
             id="email"
@@ -38,6 +40,11 @@
 
 <script setup lang="ts">
 import { ref, reactive } from 'vue'
+
+defineProps<{
+  errorMessage?: string
+}>()
+
 const emit = defineEmits<{
   (e: 'login', payload: { username: string; password: string }): void
   (e: 'open-register', payload: { username: string; password: string }): void
@@ -189,6 +196,18 @@ function openRegister() {
   color: #b91c1c;
   text-align: center;
   font-size: 0.85rem;
+}
+
+.login-error {
+  padding: 12px;
+  background-color: #fee2e2;
+  border: 1px solid #ef4444;
+  border-radius: 4px;
+  color: #991b1b;
+  font-size: 0.9rem;
+  margin-bottom: 16px;
+  text-align: center;
+  font-weight: 500;
 }
 
 @media (max-width: 768px) {

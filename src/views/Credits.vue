@@ -19,7 +19,7 @@ import Ari from '@/assets/Ari.jpg'
         <div class="credit-item">
           <img :src="Ivan" alt="Ivan Benedychuk" class="credit-image" />
           <h3 class="credit-name">Ivan Benedychuk (Project Manager)</h3>
-          <div class="credit-text">• Lorem Ipsum</div>
+          <div class="credit-text"> Worked to direct the project and ensure communication among team members. Also contributed to the UML class and use-case diagrams.</div>
         </div>
         <div class="divider-small"></div>
 
@@ -36,7 +36,7 @@ import Ari from '@/assets/Ari.jpg'
         <div class="credit-item">
           <img :src="Ari" alt="Ari Poggenpohl" class="credit-image" />
           <h3 class="credit-name">Ari Poggenpohl (Programmer)</h3>
-          <div class="credit-text">Creating, implementing, and maintaining the sql database</div>
+          <div class="credit-text">Created, implemented, and maintained the SQL database</div>
         </div>
         <div class="divider-small"></div>
 
@@ -67,7 +67,7 @@ import Ari from '@/assets/Ari.jpg'
         <div class="credit-item">
           <img :src="Ekaterina" alt="Ekaterina Krestinskaia" class="credit-image" />
           <h3 class="credit-name">Ekaterina Krestinskaia (Designer)</h3>
-          <div class="credit-text">• Lorem Ipsum</div>
+          <div class="credit-text">Responsible for creating the UML class diagram</div>
         </div>
         <div class="divider-small"></div>
 
