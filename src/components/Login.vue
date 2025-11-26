@@ -6,7 +6,7 @@
       </div>
       <div class="login-right">
         <form class="login-card" @submit.prevent="onSubmit">
-          <label for="email">Email:</label>
+          <label for="email">Username:</label>
           <input
             id="email"
             v-model="username"
@@ -195,7 +195,7 @@ function openRegister() {
   .login-container {
     flex-direction: column;
   }
-  
+
   .login-left {
     min-height: 200px;
   }

@@ -263,6 +263,48 @@ app.post('/api/expenses', authMiddleware, async (req: express.Request, res: expr
   }
 })
 
+// Update expense
+app.put(
+  '/api/expenses/:id',
+  authMiddleware,
+  async (req: express.Request, res: express.Response) => {
+    const { id } = req.params
+    const { expense_type, amount, description, month, day, year } = req.body || {}
+
+    if (!expense_type || typeof expense_type !== 'string')
+      return res.status(400).json({ error: 'expense_type required' })
+    if (amount == null) return res.status(400).json({ error: 'amount required' })
+    if (month == null || day == null || year == null)
+      return res.status(400).json({ error: 'month, day, and year required' })
+
+    const amt = Number(amount)
+    if (!Number.isFinite(amt) || amt <= 0)
+      return res.status(400).json({ error: 'amount must be positive number' })
+
+    const m = Number(month),
+      d = Number(day),
+      y = Number(year)
+    if (!Number.isInteger(m) || m < 1 || m > 12)
+      return res.status(400).json({ error: 'month must be 1-12' })
+    if (!Number.isInteger(d) || d < 1 || d > 31)
+      return res.status(400).json({ error: 'day must be 1-31' })
+    if (!Number.isInteger(y) || y < 1900 || y > 2100)
+      return res.status(400).json({ error: 'year must be 1900-2100' })
+
+    try {
+      const rows = await query(
+        'UPDATE expenses SET expense_type = $1, amount = $2, description = $3, month = $4, day = $5, year = $6 WHERE id = $7 RETURNING id, user_id, expense_type, amount, description, month, day, year',
+        [expense_type, amt, description ?? null, m, d, y, id],
+      )
+      if (!rows.length) return res.status(404).json({ error: 'expense not found' })
+      res.json(rows[0])
+    } catch (err) {
+      const message = err instanceof Error ? err.message : 'Unknown error'
+      res.status(500).json({ error: message })
+    }
+  },
+)
+
 // Delete expense
 app.delete(
   '/api/expenses/:id',

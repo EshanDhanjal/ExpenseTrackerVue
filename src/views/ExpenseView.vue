@@ -17,6 +17,7 @@ const { currentUser, logout, token } = useAuth()
 const {
   expenses: remoteExpenses,
   addExpense: addExpenseRemote,
+  updateExpense: updateExpenseRemote,
   deleteExpense: deleteExpenseRemote,
   loading: expensesLoading,
   error: expensesError,
@@ -180,6 +181,7 @@ const totalCost = computed(() =>
 
 const editingIndex = ref<number | null>(null)
 const editingItem = ref<{
+  id?: string | number
   category: string
   cost: number
   description: string
@@ -194,6 +196,7 @@ function openEdit(idx: number) {
   if (!item) return
   editingIndex.value = idx
   editingItem.value = {
+    id: item.id,
     category: item.category,
     cost: Number(item.cost),
     description: (item.description || '') as string,
@@ -202,19 +205,48 @@ function openEdit(idx: number) {
   editDialog.value = true
 }
 
-function saveEdit() {
-  // Edit functionality disabled - backend doesn't support updates yet
-  // This would require a PUT/PATCH endpoint
-  alert('Edit functionality requires backend support. Please delete and re-add the expense.')
+async function saveEdit() {
+  if (!editingItem.value || !editingItem.value.id) return
+
+  const amount = Number(editingItem.value.cost)
+  if (!Number.isFinite(amount) || amount <= 0) {
+    addError.value = 'Amount must be a valid positive number.'
+    return
+  }
+
+  if (!editingItem.value.category) {
+    addError.value = 'Please select a category.'
+    return
+  }
+
+  if (!editingItem.value.date) {
+    addError.value = 'Please select a date.'
+    return
+  }
+
+  const updated = await updateExpenseRemote(editingItem.value.id, {
+    category: editingItem.value.category,
+    amount,
+    description: editingItem.value.description || undefined,
+    date: editingItem.value.date,
+  })
+
+  if (!updated) {
+    addError.value = expensesError.value || 'Failed to update expense.'
+    return
+  }
+
   editDialog.value = false
   editingIndex.value = null
   editingItem.value = null
+  addError.value = null
 }
 
 function cancelEdit() {
   editDialog.value = false
   editingIndex.value = null
   editingItem.value = null
+  addError.value = null
 }
 
 async function addExpense() {
@@ -359,7 +391,15 @@ async function deleteExpense(indexOrId: number | string) {
             >
               <v-icon>mdi-trash-can</v-icon>
             </v-btn>
-            <!-- Edit functionality disabled until backend supports updates -->
+            <v-btn
+              icon
+              color="blue"
+              @click="openEdit(idx)"
+              aria-label="Edit expense"
+              title="Edit expense"
+            >
+              <v-icon>mdi-pencil</v-icon>
+            </v-btn>
           </td>
         </tr>
 
@@ -380,6 +420,43 @@ async function deleteExpense(indexOrId: number | string) {
         </tr>
       </tbody>
     </table>
+
+    <!-- Edit Expense Dialog -->
+    <v-dialog v-model="editDialog" max-width="500">
+      <v-card>
+        <v-card-title>Edit Expense</v-card-title>
+        <v-card-text>
+          <div v-if="editingItem" style="display: flex; flex-direction: column; gap: 16px">
+            <v-select
+              v-model="editingItem.category"
+              :items="categories"
+              item-title="title"
+              item-value="title"
+              label="Category"
+              dense
+            ></v-select>
+            <v-text-field
+              v-model.number="editingItem.cost"
+              type="number"
+              label="Amount"
+              dense
+            ></v-text-field>
+            <v-text-field
+              v-model="editingItem.description"
+              label="Description"
+              dense
+            ></v-text-field>
+            <v-text-field v-model="editingItem.date" type="date" label="Date" dense></v-text-field>
+          </div>
+          <div v-if="addError" style="color: #b71c1c; margin-top: 12px">{{ addError }}</div>
+        </v-card-text>
+        <v-card-actions>
+          <v-spacer />
+          <v-btn text @click="cancelEdit">Cancel</v-btn>
+          <v-btn color="primary" @click="saveEdit">Save</v-btn>
+        </v-card-actions>
+      </v-card>
+    </v-dialog>
   </v-card>
 </template>
 

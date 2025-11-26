@@ -26,7 +26,10 @@ import Ari from '@/assets/Ari.jpg'
         <div class="credit-item">
           <img :src="Zach" alt="Zachary Ostenberg" class="credit-image" />
           <h3 class="credit-name">Zachary Ostenberg (Programmer)</h3>
-          <div class="credit-text">Helped program the website.</div>
+          <div class="credit-text">
+            Created website prototype and helped with bug fixes, database implementation, and
+            general maintenance.
+          </div>
         </div>
         <div class="divider-small"></div>
 
@@ -47,7 +50,10 @@ import Ari from '@/assets/Ari.jpg'
         <div class="credit-item">
           <img :src="Laiona" alt="Laiona Duncan" class="credit-image" />
           <h3 class="credit-name">Laiona Duncan (Analyst)</h3>
-          <div class="credit-text">• Lorem Ipsum</div>
+          <div class="credit-text">
+            Oversaw requirements gathering, UML design, meeting recordings, and documentation for
+            the Expense Tracker project.
+          </div>
         </div>
         <div class="divider-small"></div>
 
@@ -150,7 +156,7 @@ import Ari from '@/assets/Ari.jpg'
     align-items: center;
     text-align: center;
   }
-  
+
   .credit-text {
     text-align: left;
   }

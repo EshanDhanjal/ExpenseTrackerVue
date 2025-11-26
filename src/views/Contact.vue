@@ -44,7 +44,7 @@ function submitForm() {
 <template>
   <div class="contact-page">
     <div class="contact-content">
-      <h2 class="contact-title">Contact</h2>
+      <h2 class="contact-title">Contact Us</h2>
       <form class="contact-form" @submit.prevent="submitForm">
         <div class="form-group">
           <label>Name:</label>
@@ -72,7 +72,6 @@ function submitForm() {
 .contact-page {
   padding: 20px;
   max-width: 1200px;
-  margin: 0 auto;
 }
 
 .contact-content {
@@ -80,6 +79,8 @@ function submitForm() {
   padding: 30px;
   border-radius: 8px;
   box-shadow: 0 2px 8px rgba(0, 0, 0, 0.1);
+  max-width: 1500px;
+  margin: 0 auto;
 }
 
 .contact-title {
@@ -92,7 +93,6 @@ function submitForm() {
 }
 
 .contact-form {
-  max-width: 600px;
   display: flex;
   flex-direction: column;
   gap: 20px;

@@ -22,7 +22,8 @@ import Ari from '@/assets/Ari.jpg'
             <h3 class="member-name">Ivan Benedychuk</h3>
             <div class="member-text">
               • Current Computer Science Major at California State University: Sacramento<br />
-              • Design and Digital Media Certificate and Game Design Certificate from Sacramento City College<br />
+              • Design and Digital Media Certificate and Game Design Certificate from Sacramento
+              City College<br />
               • Student Worker at Sacramento City College IT for 1.5 years
             </div>
           </div>
@@ -40,9 +41,7 @@ import Ari from '@/assets/Ari.jpg'
           <div class="team-member">
             <img :src="Laiona" alt="Laiona Duncan" class="member-image" />
             <h3 class="member-name">Laiona Duncan</h3>
-            <div class="member-text">
-              • Computer Engineering major at Sacramento State
-            </div>
+            <div class="member-text">• Computer Engineering major at Sacramento State</div>
           </div>
           <div class="divider-small"></div>
           <div class="team-member">
@@ -73,13 +72,22 @@ import Ari from '@/assets/Ari.jpg'
           <div class="team-member">
             <img :src="Zach" alt="Zachary Ostenberg" class="member-image" />
             <h3 class="member-name">Zachary Ostenberg</h3>
-            <div class="member-text">• Lorem Ipsum</div>
+            <div class="member-text">
+              • Current Computer Science Major at California State University: Sacramento<br />
+              • Software Engineering internship at Tricks Folsom(Summer 2025) <br />
+              • Relevant Courses: CSC 130:Data Structures and Algorithms, CSC 20: Programming
+              Concepts and Methodology, CSC 28:Discrete Structures for Computer Science
+            </div>
           </div>
           <div class="divider-small"></div>
           <div class="team-member">
             <img :src="Ari" alt="Ari Poggenpohl" class="member-image" />
             <h3 class="member-name">Ari Poggenpohl</h3>
-            <div class="member-text">• Lorem Ipsum</div>
+            <div class="member-text">
+              • Computer Science Major at CSU Sacramento<br />
+              • Programming experience from middle school and high school<br />
+              • Relevant Courses: CSC 130:Data Structures and Algorithms
+            </div>
           </div>
         </div>
       </div>
@@ -172,7 +180,7 @@ import Ari from '@/assets/Ari.jpg'
     grid-template-columns: 1fr;
     gap: 20px;
   }
-  
+
   .divider {
     width: 100%;
   }
