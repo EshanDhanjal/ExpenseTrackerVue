@@ -118,33 +118,82 @@ function cancelEdit() {
   editing.value = null
   editDialog.value = false
 }
-function saveEdit() {
+async function saveEdit() {
   if (!editing.value) return
-  if (editing.value.username.trim() === '') {
-    alert('Username cannot be empty.')
+  if (editing.value.fullName && editing.value.fullName.trim() === '') {
+    alert('Full name cannot be empty.')
     return
   }
-  if (editing.value.fullName && editing.value.fullName.length > 25) {
-    alert('Full name cannot exceed 25 characters.')
+  if (editing.value.fullName && editing.value.fullName.length > 100) {
+    alert('Full name cannot exceed 100 characters.')
     return
   }
-  // Normalize expenses to match User type (ensure description string)
-  const normalized = editing.value.expenses?.map((e) => ({
-    id: (e as unknown as { id?: string }).id,
-    category: e.category,
-    cost: Number(e.cost) || 0,
-    description: e.description,
-    date: e.date,
-  }))
-  updateUser({
-    id: editing.value.id,
-    username: editing.value.username,
-    fullName: editing.value.fullName,
-    email: editing.value.email,
-    expenses: normalized,
-  } as LocalUser)
-  editing.value = null
-  editDialog.value = false
+  if (editing.value.email && editing.value.email.trim() === '') {
+    alert('Email cannot be empty.')
+    return
+  }
+
+  // If using remote auth, update via backend
+  if (token.value) {
+    try {
+      const { authHeaders } = useAuth()
+      const headers: HeadersInit = {
+        'Content-Type': 'application/json',
+        ...(authHeaders() as Record<string, string>),
+      }
+
+      const payload: Record<string, string> = {}
+      if (editing.value.fullName) payload.fullName = editing.value.fullName
+      if (editing.value.email) payload.email = editing.value.email
+      // Only include password if it was changed (not empty)
+      const passwordInput = document.querySelector<HTMLInputElement>('input[type="password"]')
+      if (passwordInput?.value) {
+        payload.password = passwordInput.value
+      }
+
+      const res = await fetch(`http://localhost:5000/api/users/${editing.value.id}`, {
+        method: 'PUT',
+        headers,
+        body: JSON.stringify(payload),
+      })
+
+      if (!res.ok) {
+        const error = await res.json().catch(() => ({ error: 'Unknown error' }))
+        throw new Error(error.error || `Failed to update user (${res.status})`)
+      }
+
+      alert('User updated successfully')
+      editing.value = null
+      editDialog.value = false
+
+      // Refresh the user list
+      const { fetchRemoteUsers } = useUsersRemote()
+      await fetchRemoteUsers()
+    } catch (err) {
+      const message = err instanceof Error ? err.message : 'Unknown error'
+      alert(`Failed to update user: ${message}`)
+      console.error('Error updating user:', err)
+    }
+  } else {
+    // Local user update (fallback for demo mode)
+    const normalized = editing.value.expenses?.map((e) => ({
+      id: (e as unknown as { id?: string }).id,
+      category: e.category,
+      cost: Number(e.cost) || 0,
+      description: e.description,
+      date: e.date,
+    }))
+    updateUser({
+      id: editing.value.id,
+      username: editing.value.username,
+      fullName: editing.value.fullName,
+      email: editing.value.email,
+      expenses: normalized,
+    } as LocalUser)
+
+    editing.value = null
+    editDialog.value = false
+  }
 }
 
 function onDelete(id: string) {

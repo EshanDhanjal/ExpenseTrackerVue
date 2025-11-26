@@ -170,6 +170,72 @@ app.post('/api/auth/login', async (req: express.Request, res: express.Response) 
   }
 })
 
+// Update user endpoint
+app.put('/api/users/:id', authMiddleware, async (req: express.Request, res: express.Response) => {
+  const { id } = req.params
+  const { fullName, email, password } = (req.body ?? {}) as Record<string, string | undefined>
+
+  // Validation
+  if (!fullName && !email && !password) {
+    return res
+      .status(400)
+      .json({ error: 'At least one field (fullName, email, password) must be provided' })
+  }
+  if (fullName !== undefined && fullName.trim() === '') {
+    return res.status(400).json({ error: 'Full name cannot be empty' })
+  }
+  if (fullName !== undefined && fullName.length > 100) {
+    return res.status(400).json({ error: 'Full name cannot exceed 100 characters' })
+  }
+  if (email !== undefined && email.trim() === '') {
+    return res.status(400).json({ error: 'Email cannot be empty' })
+  }
+  if (password !== undefined && password.length < MIN_PASSWORD_LENGTH) {
+    return res
+      .status(400)
+      .json({ error: `Password must be at least ${MIN_PASSWORD_LENGTH} characters` })
+  }
+
+  try {
+    // Build dynamic UPDATE query based on provided fields
+    const updates: string[] = []
+    const values: unknown[] = []
+    let paramIndex = 1
+
+    if (fullName !== undefined) {
+      updates.push(`full_name = $${paramIndex++}`)
+      values.push(fullName)
+    }
+    if (email !== undefined) {
+      updates.push(`email = $${paramIndex++}`)
+      values.push(email)
+    }
+    if (password !== undefined) {
+      const saltRounds = 10
+      const hash = await bcrypt.hash(password, saltRounds)
+      updates.push(`password = $${paramIndex++}`)
+      values.push(hash)
+    }
+
+    values.push(id) // id is the last parameter
+    const sql = `UPDATE users SET ${updates.join(', ')} WHERE id = $${paramIndex} RETURNING id, username, full_name, email`
+
+    const rows = await query(sql, values)
+    if (!rows.length) return res.status(404).json({ error: 'User not found' })
+
+    res.json(presentUser(rows[0] as Record<string, unknown>))
+  } catch (err: unknown) {
+    if (typeof err === 'object' && err !== null && 'code' in err) {
+      const pgCode = (err as { code?: string }).code
+      if (pgCode === '23505') {
+        return res.status(409).json({ error: 'Email already exists' })
+      }
+    }
+    const message = err instanceof Error ? err.message : 'Unknown error'
+    res.status(500).json({ error: message })
+  }
+})
+
 // Simple delete endpoint
 app.delete(
   '/api/users/:id',
