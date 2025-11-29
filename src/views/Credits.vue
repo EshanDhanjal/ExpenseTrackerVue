@@ -57,12 +57,12 @@ import Ari from '@/assets/Ari.jpg'
         </div>
         <div class="divider-small"></div>
 
-        <div class="credit-item">
+        <!-- <div class="credit-item">
           <img :src="Arthur" alt="Arthur Jara Garcia" class="credit-image" />
           <h3 class="credit-name">Arthur Jara Garcia (Designer)</h3>
           <div class="credit-text">• Lorem Ipsum</div>
         </div>
-        <div class="divider-small"></div>
+        <div class="divider-small"></div> -->
 
         <div class="credit-item">
           <img :src="Ekaterina" alt="Ekaterina Krestinskaia" class="credit-image" />
@@ -74,7 +74,7 @@ import Ari from '@/assets/Ari.jpg'
         <div class="credit-item">
           <img :src="Dominic" alt="Dominic Lima" class="credit-image" />
           <h3 class="credit-name">Dominic Lima (Quality Control)</h3>
-          <div class="credit-text">• Lorem Ipsum</div>
+          <div class="credit-text">Developed a full suite of automated component tests, performed extensive manual and system level testing and documented the entire QA process. Worked to improve the reliability and functionality of the final application.</div>
         </div>
       </div>
     </div>

@@ -43,12 +43,12 @@ import Ari from '@/assets/Ari.jpg'
             <h3 class="member-name">Laiona Duncan</h3>
             <div class="member-text">• Computer Engineering major at Sacramento State</div>
           </div>
-          <div class="divider-small"></div>
+          <!-- <div class="divider-small"></div>
           <div class="team-member">
             <img :src="Arthur" alt="Arthur Jara Garcia" class="member-image" />
             <h3 class="member-name">Arthur Jara Garcia</h3>
             <div class="member-text">• Lorem Ipsum</div>
-          </div>
+          </div> -->
         </div>
 
         <div class="team-column">
