@@ -43,7 +43,7 @@ import Ari from '@/assets/Ari.jpg'
         <div class="credit-item">
           <img :src="Eshan" alt="Eshanyadeep Dhanjal" class="credit-image" />
           <h3 class="credit-name">Eshanyadeep Dhanjal (Programmer)</h3>
-          <div class="credit-text">Helped program the website.</div>
+          <div class="credit-text">Worked on UI implementation, front end engineering, and general maintenance.</div>
         </div>
         <div class="divider-small"></div>
 
