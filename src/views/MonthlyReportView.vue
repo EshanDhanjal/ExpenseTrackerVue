@@ -1,11 +1,23 @@
 <script setup lang="ts">
-import { useUsers } from '@/stores/useUsers'
 import { computed, ref } from 'vue'
+import { useUsers } from '@/stores/useUsers'
+import { useExpenses } from '@/stores/useExpenses'
 
 const { currentUser } = useUsers()
+const { expenses: remoteExpenses } = useExpenses()
 const selectedMonth = ref(new Date().toISOString().slice(0, 7))
 
-const expenses = computed(() => currentUser.value?.expenses ?? [])
+const expenses = computed(() => {
+  if (remoteExpenses.value.length > 0) {
+    return remoteExpenses.value.map((expense) => ({
+      category: expense.category,
+      cost: Number(expense.amount) || 0,
+      description: expense.description ?? undefined,
+      date: expense.date,
+    }))
+  }
+  return currentUser.value?.expenses ?? []
+})
 
 const moneyFmt = new Intl.NumberFormat('en-US', { style: 'currency', currency: 'USD' })
 
@@ -40,7 +52,7 @@ const expensesByCategory = computed(() => {
       const cat = e.category || 'Other'
       categoryMap[cat] = (categoryMap[cat] || 0) + (Number(e.cost) || 0)
     })
-  
+
   const total = totalExpenses.value || 1
   return Object.entries(categoryMap).map(([cat, amount]) => ({
     category: cat,
@@ -66,12 +78,12 @@ const displayMonth = computed(() => {
       <h2 class="report-title">
         {{ currentUser?.username }} - Monthly Report - {{ displayMonth }}
       </h2>
-      
+
       <div class="month-selector">
         <label>Month:</label>
         <input v-model="selectedMonth" type="month" />
       </div>
-      
+
       <div class="divider"></div>
 
       <div class="summary-section">
